@@ -10,7 +10,7 @@ const BASE = process.env.CVDER_URL || `http://localhost:${process.env.PORT || 47
 const chatReply = {
   name: "chat_reply",
   description:
-    "Answer the user in the cvder in-app chat (the browser). Use it for every CVDER CHAT message you receive from scripts/listen.js, after making the changes. Short, in the user's language, plain text.",
+    "Answer the user in the cvder in-app chat (the browser). Use it for every CVDER CHAT message you receive from scripts/listen.js, after making the changes. Short, in English, plain text.",
   input_schema: {
     type: "object",
     properties: { text: { type: "string" }, replyTo: { type: "integer", description: "The CVDER CHAT # you are answering." } },
@@ -31,7 +31,7 @@ const server = new Server(
   {
     capabilities: { tools: {} },
     instructions:
-      "cvder keeps a CV as structured data: a master CV (profile + sections of items) and job-specific variants that hide items and override wording. Call get_cv first to see ids. Keep the master CV truthful and complete; tailor to a job ad in a variant (create_variant, set_hidden, update_item with variant). The user previews it at http://localhost:4747. Messages from the in-app chat arrive via scripts/listen.js (see /cv-listen); answer them with chat_reply. When the message names a variant, edits for 'this CV' go to that variant; never invent facts.",
+      "cvder keeps a CV as structured data: a master CV (profile + sections of items) and job-specific variants that hide items and override wording. Call get_cv first to see ids. Keep the master CV truthful and complete; tailor to a job ad in a variant (create_variant, set_hidden, update_item with variant). The user previews it at http://localhost:4747. Messages from the in-app chat arrive via scripts/listen.js (see /cv-listen); answer them with chat_reply. When the message names a variant, edits for 'this CV' go to that variant; never invent facts. Before writing, tailoring, reviewing or importing, read the matching guide (list_guides / get_guide): they are the user's own rules.",
   },
 );
 
@@ -42,7 +42,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   try {
     const args = req.params.arguments || {};
-    const result = req.params.name === "chat_reply" ? await sendReply(args) : runTool(req.params.name, args);
+    const result = req.params.name === "chat_reply" ? await sendReply(args) : await runTool(req.params.name, args);
     return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   } catch (e) {
     return { isError: true, content: [{ type: "text", text: String(e.message || e) }] };

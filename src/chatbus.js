@@ -5,22 +5,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FILE = path.join(process.env.CVDER_DATA_DIR || path.join(root, "data"), "chat.json");
+import { dataDir } from "./workspace.js";
+
+const chatFile = () => path.join(dataDir(), "chat.json");
 const KEEP = 500;
 
 let log = [];
-try {
-  log = JSON.parse(fs.readFileSync(FILE, "utf8"));
-} catch {}
-let nextId = log.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+let nextId = 1;
+/** (Re)load the chat log from the current workspace. */
+export function reload() {
+  try {
+    log = JSON.parse(fs.readFileSync(chatFile(), "utf8"));
+  } catch {
+    log = [];
+  }
+  nextId = Math.max(nextId, log.reduce((m, x) => Math.max(m, x.id), 0) + 1);
+}
+reload();
 let listenerSeen = 0; // last time a listener polled
 let waiters = []; // pending long-poll responses
 
 function persist() {
   log = log.slice(-KEEP);
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(log, null, 1));
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(chatFile(), JSON.stringify(log, null, 1));
 }
 
 export function status() {
@@ -32,9 +40,10 @@ export function messages(after = 0) {
   return log.filter((m) => m.id > after);
 }
 
-export function post({ text, variant, focus }) {
+export function post({ text, variant, focus, display }) {
   if (!text?.trim()) throw new Error("Empty message");
   const m = { id: nextId++, role: "user", text: text.trim(), variant: variant || null, focus: focus || null, ts: Date.now() };
+  if (display) m.display = String(display); // short text shown in the browser instead of the full message
   log.push(m);
   persist();
   flush();

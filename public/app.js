@@ -156,7 +156,7 @@ function renderEditor() {
     ${v ? "" : `<button class="add" data-act="add-item" data-id="${s.id}">+ Add</button>`}
   </div>`).join("");
   const addSection = v ? "" : `<div class="card row"><select id="newSectionType">${state.sectionTypes.map((t) => `<option value="${t}">${TYPE_LABEL[t] || t}</option>`).join("")}</select><button data-act="add-section">+ Section</button></div>`;
-  $("#editor").innerHTML = note + profile + sections + addSection;
+  $("#editor").innerHTML = welcomeCard() + note + profile + sections + addSection;
 }
 
 const parseValue = (field, value) =>
@@ -193,6 +193,8 @@ $("#editor").addEventListener("click", async (e) => {
     case "toggle-hide": return act("set_hidden", { variant, ids: [id], hidden: !(variantObj().hidden || []).includes(id) });
     case "reset": return act("reset_override", { variant, id });
     case "tailor": return tailor();
+    case "ws-default": return chooseWorkspace({ useDefault: true });
+    case "ws-choose": return chooseWorkspace();
     case "del-variant":
       if (confirmDelete(b)) { await api("delete_variant", { variant }); setVariant(""); return refresh(); }
       return;
@@ -287,7 +289,36 @@ function markPreviewFocus() {
   doc.querySelectorAll(".cvder-focus").forEach((el) => el.classList.remove("cvder-focus"));
   if (state.focus) doc.querySelector(`[data-id="${CSS.escape(state.focus.id)}"]`)?.classList.add("cvder-focus");
 }
-$("#pdfBtn").onclick = () => preview.contentWindow.print();
+$("#pdfBtn").onclick = async () => {
+  const btn = $("#pdfBtn");
+  btn.disabled = true;
+  btn.textContent = "Exporting…";
+  try {
+    const r = await fetch("/api/export", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ variant: state.variant || undefined }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    showToast(`Saved ${data.name}`, "Show in Finder", () => reveal(data.file));
+  } catch (e) {
+    showToast(e.message + " Opening the print dialog instead.");
+    preview.contentWindow.print();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Export PDF";
+  }
+};
+
+let toastTimer;
+function showToast(text, action, onAction) {
+  $("#toastText").textContent = text;
+  $("#toastAction").hidden = !action;
+  $("#toastAction").textContent = action || "";
+  $("#toastAction").onclick = () => { onAction?.(); $("#toast").hidden = true; };
+  $("#toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("#toast").hidden = true), 8000);
+}
+$("#toastClose").onclick = () => ($("#toast").hidden = true);
+const reveal = (file) => fetch("/api/reveal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file }) });
 
 // ---------- focus (selection as chat topic) ----------
 function labelFor(id) {
@@ -363,7 +394,7 @@ async function pollChat() {
   for (const m of messages) {
     statusLine?.remove();
     statusLine = null;
-    addMsg(m.role === "user" ? "user" : "ai", m.text, m.role === "user" ? focusLabelOf(m) : "");
+    addMsg(m.role === "user" ? "user" : "ai", m.display || m.text, m.role === "user" ? focusLabelOf(m) : "");
     chatState.lastId = m.id;
     chatState.unanswered = m.role === "user";
   }
@@ -420,11 +451,17 @@ $("#chatReset").onclick = async () => {
 };
 // Light / dark / system appearance for the app (the CV itself always stays as printed).
 const MODES = ["system", "light", "dark"];
-const MODE_ICON = { system: "◐", light: "☀", dark: "☾" };
+// Same-size SVG icons (text glyphs like ☀ ☾ ◐ have different heights and made the top bar jump).
+const svg = (body) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+const MODE_ICON = {
+  system: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/>'),
+  light: svg('<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>'),
+  dark: svg('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
+};
 function applyMode(mode) {
   if (mode === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = mode;
-  $("#modeToggle").textContent = MODE_ICON[mode];
+  $("#modeToggle").innerHTML = MODE_ICON[mode];
   $("#modeToggle").title = `Appearance: ${mode} (click to change)`;
   store.set("cvder.mode", mode === "system" ? null : mode);
 }
@@ -461,11 +498,134 @@ vDialog.addEventListener("close", async () => {
     if (editingVariant) await api("update_variant", { variant: editingVariant.id, name, jobAd });
     else setVariant((await api("create_variant", { name, jobAd })).id);
     await refresh();
-await pollChat();
-setInterval(() => pollChat().catch(() => {}), 1500);
     if (how === "tailor") tailor();
   } catch (e) { toast(e.message); }
 });
+
+// ---------- import ----------
+const iDialog = $("#importDialog"), iForm = $("#importForm");
+let importFile = null;
+function setImportFile(f) {
+  importFile = f || null;
+  $("#dropLabel").textContent = f ? `📄 ${f.name} (${Math.round(f.size / 1024)} KB)` : "Drop a file here or choose one";
+  $("#dropZone").classList.toggle("has-file", !!f);
+}
+$("#importBtn").onclick = () => { setImportFile(null); iForm.text.value = ""; iDialog.showModal(); };
+iForm.file.onchange = () => setImportFile(iForm.file.files[0]);
+$("#dropZone").addEventListener("dragover", (e) => { e.preventDefault(); $("#dropZone").classList.add("over"); });
+$("#dropZone").addEventListener("dragleave", () => $("#dropZone").classList.remove("over"));
+$("#dropZone").addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("#dropZone").classList.remove("over");
+  setImportFile(e.dataTransfer.files[0]);
+});
+const fileToBase64 = (f) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(",")[1]);
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(f);
+});
+iDialog.addEventListener("close", async () => {
+  if (iDialog.returnValue !== "import") return;
+  $("#chat").hidden = false;
+  const wait = addMsg("sys", "Reading the document…");
+  try {
+    const body = { mode: iForm.mode.value, text: iForm.text.value };
+    if (importFile && !body.text.trim()) Object.assign(body, { name: importFile.name, data: await fileToBase64(importFile) });
+    const r = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json();
+    wait.remove();
+    if (!r.ok) return addMsg("err", data.error);
+    await pollChat();
+  } catch (e) {
+    wait.remove();
+    addMsg("err", e.message);
+  }
+});
+
+// ---------- AI guides ----------
+const gDialog = $("#guidesDialog");
+let guides = [], guideName = null;
+async function loadGuides(select) {
+  guides = await (await fetch("/api/guides")).json();
+  $("#guideSelect").innerHTML = guides.map((g) => `<option value="${esc(g.name)}">${esc(g.title)}</option>`).join("");
+  await openGuide(select || guideName || guides[0]?.name);
+}
+async function openGuide(name) {
+  if (!name) return;
+  guideName = name;
+  $("#guideSelect").value = name;
+  const { text } = await (await fetch(`/api/guides/${name}`)).json();
+  $("#guideText").value = text;
+  const g = guides.find((x) => x.name === name);
+  $("#guideState").textContent = !g?.hasDefault ? "your guide" : g.edited ? "edited" : "default";
+  $("#guideReset").textContent = g?.hasDefault ? "Reset to default" : "Delete guide";
+  $("#guideReset").hidden = !g?.edited;
+}
+$("#guidesBtn").onclick = async () => { await loadGuides(); gDialog.showModal(); };
+$("#guideSelect").onchange = (e) => openGuide(e.target.value);
+$("#guideSave").onclick = async () => {
+  await fetch(`/api/guides/${guideName}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: $("#guideText").value }) });
+  await loadGuides(guideName);
+  $("#guideSave").textContent = "Saved ✓";
+  setTimeout(() => ($("#guideSave").textContent = "Save"), 1200);
+};
+$("#guideReset").onclick = async () => {
+  if (!confirmDelete($("#guideReset"))) return;
+  await fetch(`/api/guides/${guideName}/reset`, { method: "POST" });
+  const g = guides.find((x) => x.name === guideName);
+  await loadGuides(g?.hasDefault ? guideName : undefined);
+};
+const guideNewBtn = $("#guideNew");
+guideNewBtn.onclick = async () => {
+  const input = document.createElement("input");
+  input.placeholder = "name, e.g. cover-letter (Enter)";
+  guideNewBtn.replaceWith(input);
+  input.focus();
+  input.onkeydown = async (e) => {
+    if (e.key === "Escape") { e.preventDefault(); input.replaceWith(guideNewBtn); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const name = input.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!name) return;
+    await fetch(`/api/guides/${name}`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: `# ${name}\n\nUse when: …\n\n- …\n` }) });
+    input.replaceWith(guideNewBtn);
+    await loadGuides(name);
+  };
+};
+
+// ---------- working folder ----------
+let workspace = null;
+async function loadWorkspace() {
+  workspace = await (await fetch("/api/workspace")).json();
+  $("#folderPath").textContent = workspace.dir;
+  $("#folderBtn").title = "Working folder: " + workspace.dir;
+}
+async function chooseWorkspace(body) {
+  const r = await fetch("/api/workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json();
+  if (!r.ok) return showToast(data.error);
+  if (data.cancelled) return;
+  await loadWorkspace();
+  $("#chatLog").innerHTML = "";
+  chatState.lastId = 0;
+  statusLine = null;
+  await refresh();
+  await pollChat();
+  showToast(data.copied ? `Moved your data to ${data.dir} (the old copy stays in the app's data/ folder)` : `Using ${data.dir}`, "Show in Finder", () => reveal());
+}
+$("#folderBtn").onclick = async () => { await loadWorkspace(); $("#folderDialog").showModal(); };
+$("#folderReveal").onclick = () => reveal();
+$("#folderChange").onclick = async () => { $("#folderDialog").close(); await chooseWorkspace(); };
+
+function welcomeCard() {
+  if (!workspace || workspace.chosen) return "";
+  return `<div class="card welcome"><h4>Where should cvder keep your CVs?</h4>
+    <p>Pick a working folder for your CV, its history, your AI guides and exported PDFs. You can change it later (Folder).</p>
+    <div class="row"><button class="primary" data-act="ws-default">Use ${esc(workspace.defaultDir.replace(/^\/Users\/[^/]+/, "~"))}</button>
+    <button data-act="ws-choose">Choose folder…</button></div></div>`;
+}
 
 // ---------- history ----------
 function versionTime(id) {
@@ -496,11 +656,10 @@ setInterval(async () => {
     if (typing) { state.pendingReload = true; return; }
     state.pendingReload = false;
     await refresh();
-await pollChat();
-setInterval(() => pollChat().catch(() => {}), 1500);
   } catch {}
 }, 1500);
 
+await loadWorkspace();
 await refresh();
 await pollChat();
 setInterval(() => pollChat().catch(() => {}), 1500);

@@ -45,3 +45,26 @@ test("master edits, variants, overrides, hide, move, history", () => {
   assert.throws(() => runTool("update_item", { item: "nope", fields: {} }), /not found/);
   assert.throws(() => runTool("add_item", {}), /Missing/);
 });
+
+test("import_cv replace + append, guides", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const S = await import("../src/store.js");
+  runTool("import_cv", {
+    profile: { name: "Ana Test", title: "Designer" },
+    sections: [{ type: "experience", title: "Work", items: [{ title: "Designer", org: "X", from: "2020", to: "present", bullets: ["Did things."] }] }],
+  });
+  let cv = S.load();
+  assert.equal(cv.profile.name, "Ana Test");
+  assert.equal(cv.sections.length, 1);
+  assert.ok(cv.variants.every((v) => Object.keys(v.overrides).every((id) => id === "profile" || cv.sections.some((s) => s.id === id || s.items.some((i) => i.id === id)))));
+  runTool("import_cv", { mode: "append", profile: { name: "Other", email: "a@b.c" }, sections: [{ type: "skills", title: "Skills", items: [{ title: "Design", text: "Figma" }] }] });
+  cv = S.load();
+  assert.equal(cv.profile.name, "Ana Test", "append keeps existing fields");
+  assert.equal(cv.profile.email, "a@b.c", "append fills empty fields");
+  assert.equal(cv.sections.length, 2);
+
+  const guides = runTool("list_guides");
+  assert.ok(guides.some((g) => g.name === "import"));
+  assert.match(runTool("get_guide", { name: "tailor" }), /variant/);
+  assert.throws(() => runTool("get_guide", { name: "../x" }), /Bad guide/);
+});

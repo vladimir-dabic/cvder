@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DATA_DIR = process.env.CVDER_DATA_DIR || path.join(root, "data");
-const CV_FILE = path.join(DATA_DIR, "cv.json");
-const HISTORY_DIR = path.join(DATA_DIR, "history");
+import { dataDir, root } from "./workspace.js";
+
+// Resolved on every call: the workspace folder can change while the app runs.
+const cvFile = () => path.join(dataDir(), "cv.json");
+const historyDir = () => path.join(dataDir(), "history");
 const SAMPLE_FILE = path.join(root, "data", "sample.json");
 const MAX_HISTORY = 300;
 
@@ -31,22 +32,24 @@ export const ITEM_FIELDS = ["title", "org", "location", "from", "to", "bullets",
 export const PROFILE_FIELDS = ["name", "title", "email", "phone", "location", "links", "summary"];
 
 export function load() {
-  if (!fs.existsSync(CV_FILE)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.copyFileSync(SAMPLE_FILE, CV_FILE);
+  const file = cvFile();
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.copyFileSync(SAMPLE_FILE, file);
   }
-  return JSON.parse(fs.readFileSync(CV_FILE, "utf8"));
+  return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
 export function revision() {
   try {
-    return fs.statSync(CV_FILE).mtimeMs;
+    return fs.statSync(cvFile()).mtimeMs;
   } catch {
     return 0;
   }
 }
 
 function save(cv, message) {
+  const HISTORY_DIR = historyDir(), CV_FILE = cvFile();
   fs.mkdirSync(HISTORY_DIR, { recursive: true });
   const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
   // Snapshot the state *before* the change, labelled with the change about to be made.
@@ -118,6 +121,7 @@ export function resolve(cv, variantId) {
 }
 
 export function listVersions(limit = 50) {
+  const HISTORY_DIR = historyDir();
   if (!fs.existsSync(HISTORY_DIR)) return [];
   return fs
     .readdirSync(HISTORY_DIR)
@@ -132,7 +136,7 @@ export function listVersions(limit = 50) {
 
 export function readVersion(id) {
   if (!/^[\w-]+$/.test(id)) throw new Error("Bad version id");
-  const file = path.join(HISTORY_DIR, id + ".json");
+  const file = path.join(historyDir(), id + ".json");
   if (!fs.existsSync(file)) throw new Error(`Version "${id}" not found`);
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }

@@ -26,7 +26,10 @@
     <label class="field-inline">Font <select id="font"></select></label>
   </div>
   <span class="spacer"></span>
+  <button id="importBtn" class="ghost">Import</button>
+  <button id="guidesBtn" class="ghost" title="The rules Claude follows when it writes, tailors, reviews or imports">AI guides</button>
   <button id="historyBtn" class="ghost">History</button>
+  <button id="folderBtn" class="ghost" title="Working folder">Folder</button>
   <button id="chatToggle" class="ghost">AI chat</button>
   <button id="modeToggle" class="ghost mode-toggle" title="Light / dark / system"></button>
   <button id="pdfBtn" class="primary">Export PDF</button>
@@ -77,6 +80,67 @@
   <p class="muted">Every change is saved. “Restore” takes the CV back to the state before that change (and that can be undone too).</p>
   <ul id="historyList" class="history"></ul>
   <form method="dialog"><button class="ghost">Close</button></form>
+</dialog>
+
+<dialog id="folderDialog">
+  <h3>Working folder</h3>
+  <p class="muted">Your CV, its history, your AI guides and exported PDFs live here. Put it in iCloud Drive or Dropbox for a free backup.</p>
+  <div class="path" id="folderPath"></div>
+  <ul class="folder-tree muted">
+    <li><code>cv.json</code> – the CV and its job versions</li>
+    <li><code>history/</code> – a snapshot before every change</li>
+    <li><code>guides/</code> – your AI guides</li>
+    <li><code>exports/</code> – PDFs from “Export PDF”</li>
+  </ul>
+  <div class="row">
+    <button id="folderReveal" class="ghost">Show in Finder</button>
+    <span class="spacer"></span>
+    <form method="dialog"><button class="ghost">Close</button></form>
+    <button id="folderChange" class="primary">Change folder…</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastAction" class="ghost"></button><button id="toastClose" class="icon" aria-label="Close">✕</button></div>
+
+<dialog id="importDialog">
+  <form method="dialog" id="importForm">
+    <h3>Import a CV</h3>
+    <p class="muted">PDF, DOCX or text. The app reads the text and sends it to your terminal session, which splits it into blocks. The current CV is saved in History first.</p>
+    <label class="drop" id="dropZone">
+      <input type="file" name="file" accept=".pdf,.docx,.txt,.md" hidden>
+      <span id="dropLabel">Drop a file here or <u>choose one</u></span>
+    </label>
+    <label>…or paste the text <textarea name="text" rows="7" placeholder="Paste your CV or LinkedIn profile text"></textarea></label>
+    <label>Mode
+      <select name="mode">
+        <option value="replace">Replace the master CV</option>
+        <option value="append">Add to the master CV</option>
+      </select>
+    </label>
+    <div class="row">
+      <button value="cancel" formnovalidate class="ghost">Cancel</button>
+      <span class="spacer"></span>
+      <button value="import" class="primary">Import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="guidesDialog" class="wide">
+  <h3>AI guides</h3>
+  <p class="muted">Your rules for Claude. It reads the matching guide before it writes, tailors, reviews or imports. Edits are saved locally (data/guides).</p>
+  <div class="row">
+    <select id="guideSelect"></select>
+    <span class="tag" id="guideState"></span>
+    <span class="spacer"></span>
+    <button id="guideNew" class="ghost">+ New guide</button>
+  </div>
+  <textarea id="guideText" rows="18" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button id="guideReset" class="ghost">Reset to default</button>
+    <span class="spacer"></span>
+    <form method="dialog"><button class="ghost">Close</button></form>
+    <button id="guideSave" class="primary">Save</button>
+  </div>
 </dialog>
 
 <script type="module" src="/app.js"></script>

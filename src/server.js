@@ -8,6 +8,11 @@ import { runTool, toolDefs } from "./tools.js";
 import { renderCv } from "./render.js";
 import * as chat from "./chatbus.js";
 import { openTerminal } from "./terminal.js";
+import { toText } from "./importer.js";
+import * as G from "./guides.js";
+import * as W from "./workspace.js";
+import { exportPdf } from "./exporter.js";
+import { chooseFolder, reveal } from "./finder.js";
 
 const PORT = Number(process.env.PORT || 4747);
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
@@ -22,7 +27,7 @@ async function readJson(req) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 2_000_000) throw new Error("Body too large");
+    if (raw.length > 25_000_000) throw new Error("Body too large");
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -42,7 +47,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/tools") return send(res, 200, toolDefs);
     if (req.method === "POST" && url.pathname === "/api/tool") {
       const { name, input } = await readJson(req);
-      return send(res, 200, { result: runTool(name, input), rev: S.revision() });
+      return send(res, 200, { result: await runTool(name, input), rev: S.revision() });
     }
     // --- chat proxy: browser <-> your Claude Code terminal session ---
     if (req.method === "GET" && url.pathname === "/api/chat") {
@@ -57,6 +62,44 @@ const server = http.createServer(async (req, res) => {
       const wait = Math.min(Number(url.searchParams.get("wait") || 25), 55) * 1000;
       return send(res, 200, { messages: await chat.next(wait, ac.signal) });
     }
+    // --- workspace folder + PDF export ---
+    if (req.method === "GET" && url.pathname === "/api/workspace") return send(res, 200, W.info());
+    if (req.method === "POST" && url.pathname === "/api/workspace") {
+      const body = await readJson(req);
+      const dir = body.useDefault ? W.DEFAULT_DIR : body.path || (await chooseFolder());
+      if (!dir) return send(res, 200, { cancelled: true, ...W.info() });
+      const result = W.setWorkspace(dir);
+      chat.reload();
+      return send(res, 200, { ...result, ...W.info() });
+    }
+    if (req.method === "POST" && url.pathname === "/api/reveal") {
+      const { file } = await readJson(req);
+      const dir = W.dataDir();
+      const target = file && path.resolve(file).startsWith(path.resolve(dir) + path.sep) ? file : dir;
+      await reveal(target);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === "POST" && url.pathname === "/api/export") return send(res, 200, await exportPdf(await readJson(req)));
+    // --- import: file/text -> plain text -> a chat message for the terminal session ---
+    if (req.method === "POST" && url.pathname === "/api/import") {
+      const body = await readJson(req);
+      const text = await toText(body);
+      const mode = body.mode === "append" ? "append" : "replace";
+      const source = body.name || "pasted text";
+      const msg = chat.post({
+        text:
+          `Import this CV into cvder (mode: ${mode}). Read the "import" guide (get_guide) first, then write it with one import_cv call (mode "${mode}"). ` +
+          `Source: ${source}.\n\n<cv_text>\n${text}\n</cv_text>`,
+        display: `📄 Import ${mode === "append" ? "(append)" : "(replace)"}: ${source}, ${text.length} characters`,
+      });
+      return send(res, 200, { ok: true, chars: text.length, preview: text.slice(0, 400), message: msg.id });
+    }
+    // --- AI guides ---
+    if (req.method === "GET" && url.pathname === "/api/guides") return send(res, 200, G.listGuides());
+    const gm = url.pathname.match(/^\/api\/guides\/([a-z0-9-]+)(\/reset)?$/);
+    if (gm && req.method === "GET") return send(res, 200, { name: gm[1], text: G.getGuide(gm[1]) });
+    if (gm && req.method === "POST" && gm[2]) return send(res, 200, G.resetGuide(gm[1]));
+    if (gm && req.method === "POST") return send(res, 200, G.saveGuide(gm[1], (await readJson(req)).text));
     if (req.method === "POST" && url.pathname === "/api/terminal") return send(res, 200, await openTerminal());
     if (req.method === "GET" && url.pathname === "/render") {
       const cv = S.load();

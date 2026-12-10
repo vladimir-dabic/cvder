@@ -1,5 +1,7 @@
 // The CV tools: one list, used by the MCP server, the in-app chat and the editor UI.
 import * as S from "./store.js";
+import * as G from "./guides.js";
+import { exportPdf } from "./exporter.js";
 
 const str = { type: "string" };
 const itemFields = {
@@ -299,6 +301,74 @@ export const tools = [
         if (v.overrides) delete v.overrides[id];
         return { ok: true };
       }),
+  },
+  {
+    name: "import_cv",
+    description:
+      "Write a whole CV at once (used for importing an existing CV). mode 'replace' (default) replaces the master profile and sections (the previous state is kept in history; variants keep only overrides for ids that still exist); 'append' adds the sections after the current ones and fills only empty profile fields. Read the 'import' guide first.",
+    input_schema: {
+      type: "object",
+      properties: {
+        profile: {
+          type: "object",
+          properties: { name: str, title: str, email: str, phone: str, location: str, links: { type: "array", items: str }, summary: str },
+          additionalProperties: false,
+        },
+        sections: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { type: { type: "string", enum: S.SECTION_TYPES }, title: str, items: { type: "array", items: itemFields } },
+            required: ["type", "title", "items"],
+            additionalProperties: false,
+          },
+        },
+        mode: { type: "string", enum: ["replace", "append"] },
+      },
+      required: ["sections"],
+      additionalProperties: false,
+    },
+    run: ({ profile = {}, sections, mode = "replace" }) =>
+      S.mutate(`Import CV (${mode})`, (cv) => {
+        const fresh = sections.map((s) => ({
+          id: S.newId("s"),
+          type: S.SECTION_TYPES.includes(s.type) ? s.type : "text",
+          title: s.title,
+          items: (s.items || []).map((i) => ({ id: S.newId("i"), ...S.pick(i, S.ITEM_FIELDS) })),
+        }));
+        const p = S.pick(profile, S.PROFILE_FIELDS);
+        if (mode === "append") {
+          for (const [k, v] of Object.entries(p)) if (!cv.profile[k] || (Array.isArray(cv.profile[k]) && !cv.profile[k].length)) cv.profile[k] = v;
+          cv.sections.push(...fresh);
+        } else {
+          cv.profile = { name: "", title: "", email: "", phone: "", location: "", links: [], summary: "", ...p };
+          cv.sections = fresh;
+          const ids = new Set(["profile", ...fresh.flatMap((s) => [s.id, ...s.items.map((i) => i.id)])]);
+          for (const v of cv.variants || []) {
+            v.hidden = (v.hidden || []).filter((id) => ids.has(id));
+            v.overrides = Object.fromEntries(Object.entries(v.overrides || {}).filter(([id]) => ids.has(id)));
+          }
+        }
+        return { sections: fresh.map((s) => ({ id: s.id, title: s.title, items: s.items.length })) };
+      }),
+  },
+  {
+    name: "list_guides",
+    description: "List the AI guides: the user's rules for writing, tailoring, reviewing and importing a CV (editable in the app).",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    run: () => G.listGuides(),
+  },
+  {
+    name: "get_guide",
+    description: "Read one AI guide. Read the matching guide before writing, tailoring, reviewing or importing, and follow it: the user maintains these rules.",
+    input_schema: { type: "object", properties: { name: str }, required: ["name"], additionalProperties: false },
+    run: ({ name }) => G.getGuide(name),
+  },
+  {
+    name: "export_pdf",
+    description: "Save the CV (or a variant) as a PDF into the workspace's exports/ folder. Returns the file path.",
+    input_schema: { type: "object", properties: { variant: variantArg }, additionalProperties: false },
+    run: ({ variant }) => exportPdf({ variant }),
   },
   {
     name: "list_versions",

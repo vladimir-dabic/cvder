@@ -7,6 +7,8 @@ A CV builder where the CV is **data, not a document**. You edit it by hand in th
 - **Fonts**: a font pair on top of any theme (Inter, IBM Plex, Space Grotesk, Syne, Fraunces, Playfair, DM, JetBrains Mono; Google Fonts).
 - **Screenshots**: `npm run shots [theme…] -- --font=syne` renders every theme to PNG with headless Chrome (for reviewing the layout, also by Claude).
 - **Job versions**: the master CV holds everything; a version for a job ad hides blocks and overrides wording without touching the master.
+- **Import**: PDF, DOCX, TXT or pasted text. The server extracts the text; your terminal Claude splits it into blocks (`import_cv`). Replace or append; the old CV stays in History.
+- **AI guides**: your rules for Claude (writing, tailoring, reviewing, importing, plus your own), edited in the app ("AI guides"). Defaults in `guides/`, your edits in `data/guides/`. Claude reads them via `get_guide`.
 - **History**: every change is saved; "Istorija" → "Vrati" (restoring can be undone too).
 - **PDF**: the PDF button → "Save as PDF" (A4, print CSS).
 - **AI chat**: pick a block (click in the preview or ✦) and it becomes the topic of the conversation.
@@ -35,9 +37,17 @@ npm start   # http://localhost:4747
 
 The editor shows changes made over MCP within ~2 s.
 
-## Data
+## Data: the working folder
 
-`data/cv.json` (created from `data/sample.json` on first start) and `data/history/` are in `.gitignore`: your CV stays local.
+On first start the app asks where to keep your CVs (default `~/Documents/cvder`, or "Choose folder…" with the macOS picker; change it later under **Folder**). The choice is saved in `~/.config/cvder/config.json`, so the app and the MCP server use the same folder:
+
+- `cv.json` – the CV and its job versions
+- `history/` – a snapshot before every change (last 300)
+- `guides/` – your edited AI guides
+- `exports/` – PDFs from **Export PDF** (`2026-12-10 Name – Version.pdf`, rendered with headless Chrome; falls back to the print dialog)
+- `chat.json` – the in-app chat
+
+Until a folder is chosen, the repo's `data/` is used (gitignored). Switching to an empty folder copies the current data there; a folder that already has a `cv.json` is opened as it is.
 
 ## Code
 
@@ -45,5 +55,8 @@ The editor shows changes made over MCP within ~2 s.
 - `src/tools.js` – all tools (shared by the UI, MCP and chat)
 - `src/render.js`, `themes/` – HTML/CSS for the preview and PDF
 - `src/chatbus.js`, `scripts/listen.js`, `.claude/commands/cv-listen.md` – chat proxy to the terminal
+- `src/importer.js` – PDF/DOCX/text → plain text
+- `src/guides.js`, `guides/` – AI guides (defaults) and your edits
+- `src/workspace.js`, `src/finder.js`, `src/exporter.js` – working folder, macOS folder picker, PDF export
 - `src/terminal.js` – opens Terminal with the session
 - `src/mcp.js`, `src/server.js`, `public/` – MCP server, local server, editor
