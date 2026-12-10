@@ -20,7 +20,7 @@ npm start   # http://localhost:4747
 
 **In-app chat = a proxy to your Claude Code session in the terminal.** The browser only forwards messages; the session in the terminal does the work (with the full project overview) and answers through the `chat_reply` MCP tool.
 
-- "Pokreni terminal" in the chat (macOS) opens Terminal: `cd cvder && claude "/cv-listen"`.
+- "Start terminal" in the chat (macOS) opens a **cvder** tab in iTerm (new tab if iTerm is open, otherwise a new window); without iTerm it uses Terminal. It runs `cd cvder && claude -n cvder "/cv-listen"`.
 - Or by hand, in any Claude Code session in this folder: `/cv-listen`.
 - The session listens through `scripts/listen.js` (long-poll to the server); a message sent while nothing is listening waits in the queue.
 - The first time, Claude Code asks you to approve the `cvder` MCP server and the listener command.

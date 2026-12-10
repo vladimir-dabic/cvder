@@ -389,7 +389,8 @@ $("#termOpen").onclick = async () => {
     const r = await fetch("/api/terminal", { method: "POST" });
     const data = await r.json();
     if (!r.ok) addMsg("err", data.error);
-    else addMsg("sys", "Opened Terminal with a Claude Code session (/cv-listen). The first time, approve the cvder MCP server and the listener command.");
+    else if (data.already) addMsg("sys", "A terminal session is already listening.");
+    else addMsg("sys", `Opened a "cvder" tab in ${data.app} with a Claude Code session (/cv-listen). The first time, approve the cvder MCP server and the listener command.`);
   } catch (e) {
     addMsg("err", e.message);
   } finally {
