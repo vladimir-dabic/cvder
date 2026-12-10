@@ -1,0 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap");
+/* Developer CV: monospace, prompt-style headings, comment-style meta. Light background, prints fine. */
+:root { --font: "JetBrains Mono", Menlo, monospace; --ink: #1e2329; --muted: #6a737d; --accent: #2f855a; --size: 9.4pt; --h2-case: none; --h2-track: 0; }
+.theme-terminal h1::before { content: "~/ "; color: var(--accent); font-weight: 400; }
+.theme-terminal h1 { font-size: 1.9em; }
+.theme-terminal .headline::before { content: "// "; }
+.theme-terminal .headline { color: var(--muted); }
+.theme-terminal .contact span::before { content: "› "; color: var(--accent); }
+.theme-terminal h2 { color: var(--ink); font-size: 1.05em; }
+.theme-terminal h2::before { content: "$ cat "; color: var(--accent); font-weight: 400; }
+.theme-terminal h2::after { content: ".md"; color: var(--muted); font-weight: 400; }
+.theme-terminal .sec { border-left: 2px solid #e4e7eb; padding-left: 12px; }
+.theme-terminal .dates { color: var(--accent); }
+.theme-terminal .dates::before { content: "["; } .theme-terminal .dates::after { content: "]"; }
+.theme-terminal .item-sub::before { content: "@ "; }
+.theme-terminal ul { list-style: none; padding-left: 0; }
+.theme-terminal li::before { content: "- "; color: var(--accent); }
+.theme-terminal .skill-name::after { content: ":"; }
+.theme-terminal .skill-name { color: var(--accent); }

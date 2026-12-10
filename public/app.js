@@ -8,7 +8,7 @@ const store = {
 
 const TYPE_LABEL = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
 const state = {
-  cv: null, rev: 0, themes: [], sectionTypes: [],
+  cv: null, rev: 0, themes: [], fonts: [], sectionTypes: [],
   variant: store.get("cvder.variant") || "",
   focus: null, // { id, label }
   pendingReload: false,
@@ -24,7 +24,7 @@ async function api(name, input = {}) {
 
 async function loadCv() {
   const data = await (await fetch("/api/cv")).json();
-  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, sectionTypes: data.sectionTypes });
+  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, fonts: data.fonts, sectionTypes: data.sectionTypes });
   if (state.variant && !variantObj()) setVariant("");
 }
 
@@ -32,11 +32,12 @@ const variantObj = () => (state.cv.variants || []).find((v) => v.id === state.va
 
 function resolved() {
   const cv = state.cv, v = variantObj();
-  if (!v) return { profile: cv.profile, theme: cv.theme, sections: cv.sections };
+  if (!v) return { profile: cv.profile, theme: cv.theme, font: cv.font || "theme", sections: cv.sections };
   const hidden = new Set(v.hidden || []), ov = v.overrides || {};
   return {
     profile: { ...cv.profile, ...(ov.profile || {}) },
     theme: v.theme || cv.theme,
+    font: v.font || cv.font || "theme",
     sections: cv.sections.map((s) => ({ ...s, ...(ov[s.id] || {}), _hidden: hidden.has(s.id),
       items: s.items.map((i) => ({ ...i, ...(ov[i.id] || {}), _hidden: hidden.has(i.id) })) })),
   };
@@ -78,15 +79,16 @@ function renderTopbar() {
   sel.value = state.variant;
   $("#editVariant").hidden = !state.variant;
   const theme = resolved().theme;
-  $("#themes").innerHTML = state.themes.map((t) => `<button data-theme="${t}" class="${t === theme ? "on" : ""}">${t}</button>`).join("");
+  $("#themes").innerHTML = state.themes.map((t) => `<option value="${t}">${t}</option>`).join("");
+  $("#themes").value = theme;
+  $("#font").innerHTML = state.fonts.map((f) => `<option value="${f.key}">${esc(f.label)}</option>`).join("");
+  $("#font").value = resolved().font;
   $("#chatScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
 }
 
 $("#variant").onchange = (e) => { setVariant(e.target.value); refresh(); };
-$("#themes").onclick = (e) => {
-  const t = e.target.dataset.theme;
-  if (t) act("set_theme", { theme: t, variant: state.variant || undefined }, { editor: false });
-};
+$("#themes").onchange = (e) => act("set_theme", { theme: e.target.value, variant: state.variant || undefined }, { editor: false });
+$("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: state.variant || undefined }, { editor: false });
 
 // ---------- editor ----------
 function field(label, scope, id, name, value, { area = false, full = false, rows = 3, placeholder = "" } = {}) {

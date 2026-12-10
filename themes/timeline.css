@@ -1,0 +1,15 @@
+/* Vertical timeline: a line with dots, dates as small labels above each role. */
+:root { --font: "Gill Sans", "Gill Sans MT", "Trebuchet MS", sans-serif; --ink: #22223b; --muted: #6c6f86; --accent: #e76f51; --h2-case: none; --h2-track: 0; }
+.theme-timeline header { padding-bottom: 12px; border-bottom: 3px solid var(--ink); }
+.theme-timeline h1 { font-size: 2.4em; letter-spacing: -.01em; }
+.theme-timeline h2 { font-size: 1.3em; color: var(--ink); }
+.theme-timeline .sec-experience, .theme-timeline .sec-education { border-left: 2px solid #d9d9e3; margin-left: 6px; padding-left: 18px; }
+.theme-timeline .sec-experience h2, .theme-timeline .sec-education h2 { margin-left: -18px; padding-left: 18px; position: relative; }
+.theme-timeline .sec-experience .item, .theme-timeline .sec-education .item { position: relative; }
+.theme-timeline .sec-experience .item::before, .theme-timeline .sec-education .item::before {
+  content: ""; position: absolute; left: -24.5px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid var(--accent);
+}
+.theme-timeline .item-head { flex-direction: column-reverse; gap: 0; }
+.theme-timeline .dates { color: var(--accent); font-weight: 600; font-size: .85em; letter-spacing: .04em; text-transform: uppercase; }
+.theme-timeline .skill-name { color: var(--accent); }
+@media print { .theme-timeline * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

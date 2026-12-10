@@ -2,7 +2,8 @@
 * { box-sizing: border-box; }
 html { background: #e9e9ec; }
 body { margin: 0; font-family: var(--font); color: var(--ink); font-size: var(--size, 10.5pt); line-height: 1.45; }
-.page { background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: var(--pad, 16mm 18mm); box-shadow: 0 2px 16px rgba(0,0,0,.12); }
+.page { display: flex; flex-direction: column; background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: var(--pad, 16mm 18mm); box-shadow: 0 2px 16px rgba(0,0,0,.12); }
+.col-side, .col-main { display: contents; }
 h1 { margin: 0; font-family: var(--head-font, var(--font)); font-size: 2.1em; line-height: 1.1; color: var(--accent-strong, var(--ink)); }
 .headline { font-size: 1.15em; color: var(--accent); margin-top: 2px; }
 .contact { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: .92em; }
@@ -12,7 +13,7 @@ h2 { font-family: var(--head-font, var(--font)); font-size: 1.05em; text-transfo
 .item { margin-bottom: var(--item-gap, 10px); break-inside: avoid; }
 .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 h3 { margin: 0; font-size: 1em; }
-.dates { color: var(--muted); font-size: .92em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dates { font-family: var(--date-font, inherit); color: var(--muted); font-size: .92em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .item-sub { color: var(--muted); font-size: .95em; }
 .item p { margin: 3px 0 0; }
 ul { margin: 4px 0 0; padding-left: 1.2em; }

@@ -12,7 +12,20 @@ const HISTORY_DIR = path.join(DATA_DIR, "history");
 const SAMPLE_FILE = path.join(root, "data", "sample.json");
 const MAX_HISTORY = 300;
 
-export const THEMES = ["classic", "modern", "compact"];
+export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal"];
+
+// Font pairs (Google Fonts). "theme" keeps the theme's own fonts.
+export const FONTS = {
+  theme: { label: "Theme default" },
+  inter: { label: "Inter", families: ["Inter:wght@400;600;700"], body: "'Inter'", head: "'Inter'" },
+  plex: { label: "IBM Plex", families: ["IBM+Plex+Sans:wght@400;600", "IBM+Plex+Mono:wght@400"], body: "'IBM Plex Sans'", head: "'IBM Plex Sans'", dates: "'IBM Plex Mono'" },
+  grotesk: { label: "Space Grotesk + Inter", families: ["Space+Grotesk:wght@500;700", "Inter:wght@400;600"], body: "'Inter'", head: "'Space Grotesk'" },
+  syne: { label: "Syne + Manrope", families: ["Syne:wght@600;800", "Manrope:wght@400;600"], body: "'Manrope'", head: "'Syne'" },
+  editorial: { label: "Fraunces + Source Serif", families: ["Fraunces:wght@400;700", "Source+Serif+4:wght@400;600"], body: "'Source Serif 4'", head: "'Fraunces'" },
+  elegant: { label: "Playfair + Lato", families: ["Playfair+Display:wght@400;700", "Lato:wght@400;700"], body: "'Lato'", head: "'Playfair Display'" },
+  humanist: { label: "DM Serif + DM Sans", families: ["DM+Serif+Display", "DM+Sans:wght@400;600"], body: "'DM Sans'", head: "'DM Serif Display'" },
+  mono: { label: "JetBrains Mono", families: ["JetBrains+Mono:wght@400;700"], body: "'JetBrains Mono'", head: "'JetBrains Mono'" },
+};
 export const SECTION_TYPES = ["experience", "education", "skills", "text"];
 export const ITEM_FIELDS = ["title", "org", "location", "from", "to", "bullets", "text"];
 export const PROFILE_FIELDS = ["name", "title", "email", "phone", "location", "links", "summary"];
@@ -85,7 +98,7 @@ export function pick(obj, keys) {
 
 /** The CV as it should be shown: master, or master + a variant's hidden blocks and overrides. */
 export function resolve(cv, variantId) {
-  const base = { profile: cv.profile, sections: cv.sections, theme: cv.theme };
+  const base = { profile: cv.profile, sections: cv.sections, theme: cv.theme, font: cv.font || "theme" };
   if (!variantId) return structuredClone(base);
   const v = findVariant(cv, variantId);
   const hidden = new Set(v.hidden || []);
@@ -93,6 +106,7 @@ export function resolve(cv, variantId) {
   return {
     profile: { ...cv.profile, ...(ov.profile || {}) },
     theme: v.theme || cv.theme,
+    font: v.font || cv.font || "theme",
     sections: cv.sections
       .filter((s) => !hidden.has(s.id))
       .map((s) => ({

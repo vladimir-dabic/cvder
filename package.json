@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "mcp": "node src/mcp.js",
+    "shots": "node scripts/shots.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

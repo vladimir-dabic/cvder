@@ -203,6 +203,23 @@ export const tools = [
       }),
   },
   {
+    name: "set_font",
+    description: `Set the font pair, independent of the theme: ${Object.entries(S.FONTS).map(([k, f]) => `${k} (${f.label})`).join(", ")}. "theme" = the theme's own fonts. With variant: only for that variant.`,
+    input_schema: {
+      type: "object",
+      properties: { font: { type: "string", enum: Object.keys(S.FONTS) }, variant: variantArg },
+      required: ["font"],
+      additionalProperties: false,
+    },
+    run: ({ font, variant }) =>
+      S.mutate(`Font ${font}`, (cv) => {
+        if (!S.FONTS[font]) throw new Error(`Unknown font ${font}`);
+        if (variant) S.findVariant(cv, variant).font = font;
+        else cv.font = font;
+        return { ok: true };
+      }),
+  },
+  {
     name: "create_variant",
     description:
       "Create a job-specific variant of the CV. It starts as the full master CV; then tailor it with set_hidden and update_item/update_profile with this variant id. Paste the job ad into jobAd.",

@@ -1,0 +1,16 @@
+/* Two columns: dark side column with header + skills, white main column. */
+:root { --font: "Avenir Next", "Helvetica Neue", Arial, sans-serif; --ink: #1f2328; --muted: #5d6470; --accent: #0f766e; --side-bg: #12302e; --side-ink: #e6f2f0; --side-muted: #a9c7c2; --pad: 0; }
+.theme-sidebar .page { display: grid; grid-template-columns: 70mm 1fr; padding: 0; }
+.theme-sidebar .col-side, .theme-sidebar .col-main { display: flex; flex-direction: column; }
+.theme-sidebar .col-side { background: var(--side-bg); color: var(--side-ink); padding: 18mm 8mm 12mm 10mm; }
+.theme-sidebar .col-main { padding: 18mm 14mm 12mm 12mm; }
+.theme-sidebar h1 { color: #fff; font-size: 1.9em; }
+.theme-sidebar .headline { color: #7fd1c3; }
+.theme-sidebar .contact { flex-direction: column; color: var(--side-muted); gap: 3px; margin-top: 12px; word-break: break-word; }
+.theme-sidebar .summary { color: var(--side-ink); font-size: .95em; margin-top: 14px; }
+.theme-sidebar .col-side h2 { color: #7fd1c3; }
+.theme-sidebar .col-side .skill { flex-direction: column; gap: 0; margin-bottom: 8px; }
+.theme-sidebar .col-side .skill-text { color: var(--side-muted); }
+.theme-sidebar .col-main .sec:first-child { margin-top: 0; }
+.theme-sidebar .col-main h2 { border-bottom: 2px solid var(--accent); padding-bottom: 3px; }
+@media print { .theme-sidebar .page { min-height: 297mm; } .theme-sidebar .col-side { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -3,7 +3,9 @@
 A CV builder where the CV is **data, not a document**. You edit it by hand in the editor or let Claude do it (in-app chat or MCP), and all three use the same tools.
 
 - **Blocks**: profile + sections (experience, education, skills, text) made of items (position, company, place, from–to, achievements).
-- **Themes**: `classic`, `modern`, `compact`. Same data, CSS only; switch with one click.
+- **Themes**: `classic`, `modern`, `compact`, `sidebar`, `timeline`, `editorial`, `terminal`. Same data, CSS only.
+- **Fonts**: a font pair on top of any theme (Inter, IBM Plex, Space Grotesk, Syne, Fraunces, Playfair, DM, JetBrains Mono; Google Fonts).
+- **Screenshots**: `npm run shots [theme…] -- --font=syne` renders every theme to PNG with headless Chrome (for reviewing the layout, also by Claude).
 - **Job versions**: the master CV holds everything; a version for a job ad hides blocks and overrides wording without touching the master.
 - **History**: every change is saved; "Istorija" → "Vrati" (restoring can be undone too).
 - **PDF**: the PDF button → "Save as PDF" (A4, print CSS).
