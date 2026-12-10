@@ -1,0 +1,5 @@
+:root { --font: "Helvetica Neue", Arial, sans-serif; --ink: #17202a; --muted: #5b6573; --accent: #1f6feb; --accent-strong: #0b2545; --h2-case: none; --h2-track: 0; }
+.theme-modern header { border-left: 4px solid var(--accent); padding-left: 14px; }
+.theme-modern h2 { font-size: 1.2em; }
+.theme-modern h2::after { content: ""; display: block; width: 32px; height: 2px; background: var(--accent); margin-top: 3px; }
+.theme-modern li::marker { color: var(--accent); }

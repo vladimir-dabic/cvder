@@ -1,0 +1,4 @@
+:root { --font: Georgia, "Times New Roman", serif; --ink: #1d1d1f; --muted: #5f6066; --accent: #1d1d1f; }
+.theme-classic header { text-align: center; border-bottom: 1px solid #1d1d1f; padding-bottom: 10px; }
+.theme-classic .contact { justify-content: center; }
+.theme-classic h2 { border-bottom: 1px solid #c9c9cf; padding-bottom: 2px; }

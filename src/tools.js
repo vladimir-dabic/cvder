@@ -1,0 +1,316 @@
+// The CV tools: one list, used by the MCP server, the in-app chat and the editor UI.
+import * as S from "./store.js";
+
+const str = { type: "string" };
+const itemFields = {
+  type: "object",
+  description:
+    "Block fields. title = position/degree/skill group, org = company/school, location, from/to = dates as written (e.g. '2021', '03/2021', 'present'), bullets = list of achievements, text = free text (skills list, paragraph).",
+  properties: {
+    title: str,
+    org: str,
+    location: str,
+    from: str,
+    to: str,
+    bullets: { type: "array", items: str },
+    text: str,
+  },
+  additionalProperties: false,
+};
+const variantArg = {
+  type: "string",
+  description: "Optional variant id. When set, the change applies only to that job-specific variant (as an override); the master CV stays as it is.",
+};
+
+function setOverride(cv, variantId, key, fields) {
+  const v = S.findVariant(cv, variantId);
+  v.overrides ||= {};
+  v.overrides[key] = { ...(v.overrides[key] || {}), ...fields };
+}
+
+function move(list, index, to) {
+  const target = Math.max(0, Math.min(list.length - 1, to));
+  const [x] = list.splice(index, 1);
+  list.splice(target, 0, x);
+  return target;
+}
+
+export const tools = [
+  {
+    name: "get_cv",
+    description:
+      "Read the CV. Without variant: the master CV with all sections, items, variants (and their job ads, hidden ids, overrides). With variant: the resolved CV as that variant shows it.",
+    input_schema: { type: "object", properties: { variant: variantArg }, additionalProperties: false },
+    run: ({ variant }) => {
+      const cv = S.load();
+      return variant ? { variant: S.findVariant(cv, variant), resolved: S.resolve(cv, variant) } : cv;
+    },
+  },
+  {
+    name: "update_profile",
+    description: "Change header fields: name, title (headline), email, phone, location, links, summary.",
+    input_schema: {
+      type: "object",
+      properties: {
+        fields: {
+          type: "object",
+          properties: { name: str, title: str, email: str, phone: str, location: str, links: { type: "array", items: str }, summary: str },
+          additionalProperties: false,
+        },
+        variant: variantArg,
+      },
+      required: ["fields"],
+      additionalProperties: false,
+    },
+    run: ({ fields, variant }) =>
+      S.mutate(`Profile: ${Object.keys(fields).join(", ")}${variant ? ` (variant ${variant})` : ""}`, (cv) => {
+        const f = S.pick(fields, S.PROFILE_FIELDS);
+        if (variant) setOverride(cv, variant, "profile", f);
+        else Object.assign(cv.profile, f);
+        return { ok: true };
+      }),
+  },
+  {
+    name: "add_section",
+    description: `Add a section. type: ${S.SECTION_TYPES.join(", ")}.`,
+    input_schema: {
+      type: "object",
+      properties: { type: { type: "string", enum: S.SECTION_TYPES }, title: str, index: { type: "integer", description: "Position; default at the end." } },
+      required: ["type", "title"],
+      additionalProperties: false,
+    },
+    run: ({ type, title, index }) =>
+      S.mutate(`Add section "${title}"`, (cv) => {
+        const s = { id: S.newId("s"), type, title, items: [] };
+        cv.sections.splice(index ?? cv.sections.length, 0, s);
+        return { id: s.id };
+      }),
+  },
+  {
+    name: "update_section",
+    description: "Rename a section (with variant: only in that variant).",
+    input_schema: {
+      type: "object",
+      properties: { section: str, title: str, variant: variantArg },
+      required: ["section", "title"],
+      additionalProperties: false,
+    },
+    run: ({ section, title, variant }) =>
+      S.mutate(`Rename section to "${title}"`, (cv) => {
+        S.findSection(cv, section);
+        if (variant) setOverride(cv, variant, section, { title });
+        else S.findSection(cv, section).title = title;
+        return { ok: true };
+      }),
+  },
+  {
+    name: "delete_section",
+    description: "Delete a section and all its items from the master CV (affects every variant).",
+    input_schema: { type: "object", properties: { section: str }, required: ["section"], additionalProperties: false },
+    run: ({ section }) =>
+      S.mutate(`Delete section ${section}`, (cv) => {
+        const s = S.findSection(cv, section);
+        cv.sections = cv.sections.filter((x) => x !== s);
+        return { ok: true };
+      }),
+  },
+  {
+    name: "add_item",
+    description: "Add a block (job, school, skill group, paragraph) to a section of the master CV.",
+    input_schema: {
+      type: "object",
+      properties: { section: str, fields: itemFields, index: { type: "integer", description: "Position in the section; default at the top." } },
+      required: ["section", "fields"],
+      additionalProperties: false,
+    },
+    run: ({ section, fields, index }) =>
+      S.mutate(`Add item "${fields.title || ""}"`, (cv) => {
+        const s = S.findSection(cv, section);
+        const item = { id: S.newId("i"), ...S.pick(fields, S.ITEM_FIELDS) };
+        s.items.splice(index ?? 0, 0, item);
+        return { id: item.id };
+      }),
+  },
+  {
+    name: "update_item",
+    description:
+      "Change fields of a block. Only the given fields change. With variant, the change is an override in that variant only (use this to tailor wording to a job ad).",
+    input_schema: {
+      type: "object",
+      properties: { item: str, fields: itemFields, variant: variantArg },
+      required: ["item", "fields"],
+      additionalProperties: false,
+    },
+    run: ({ item, fields, variant }) =>
+      S.mutate(`Edit item ${item}${variant ? ` (variant ${variant})` : ""}`, (cv) => {
+        const f = S.pick(fields, S.ITEM_FIELDS);
+        const found = S.findItem(cv, item);
+        if (variant) setOverride(cv, variant, item, f);
+        else Object.assign(found.item, f);
+        return { ok: true };
+      }),
+  },
+  {
+    name: "delete_item",
+    description: "Delete a block from the master CV (affects every variant). To leave it out of one variant, use set_hidden.",
+    input_schema: { type: "object", properties: { item: str }, required: ["item"], additionalProperties: false },
+    run: ({ item }) =>
+      S.mutate(`Delete item ${item}`, (cv) => {
+        const { section, index } = S.findItem(cv, item);
+        section.items.splice(index, 1);
+        return { ok: true };
+      }),
+  },
+  {
+    name: "move",
+    description: "Move a section or an item to a new position (0 = first). An item can also move to another section.",
+    input_schema: {
+      type: "object",
+      properties: { id: str, index: { type: "integer" }, section: { type: "string", description: "Target section, for moving an item between sections." } },
+      required: ["id", "index"],
+      additionalProperties: false,
+    },
+    run: ({ id, index, section }) =>
+      S.mutate(`Move ${id}`, (cv) => {
+        const si = cv.sections.findIndex((s) => s.id === id);
+        if (si >= 0) return { index: move(cv.sections, si, index) };
+        const found = S.findItem(cv, id);
+        if (section && section !== found.section.id) {
+          const target = S.findSection(cv, section);
+          found.section.items.splice(found.index, 1);
+          const to = Math.max(0, Math.min(target.items.length, index));
+          target.items.splice(to, 0, found.item);
+          return { index: to };
+        }
+        return { index: move(found.section.items, found.index, index) };
+      }),
+  },
+  {
+    name: "set_theme",
+    description: `Set the visual theme: ${S.THEMES.join(", ")}. With variant: only for that variant.`,
+    input_schema: {
+      type: "object",
+      properties: { theme: { type: "string", enum: S.THEMES }, variant: variantArg },
+      required: ["theme"],
+      additionalProperties: false,
+    },
+    run: ({ theme, variant }) =>
+      S.mutate(`Theme ${theme}`, (cv) => {
+        if (!S.THEMES.includes(theme)) throw new Error(`Unknown theme ${theme}`);
+        if (variant) S.findVariant(cv, variant).theme = theme;
+        else cv.theme = theme;
+        return { ok: true };
+      }),
+  },
+  {
+    name: "create_variant",
+    description:
+      "Create a job-specific variant of the CV. It starts as the full master CV; then tailor it with set_hidden and update_item/update_profile with this variant id. Paste the job ad into jobAd.",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string", description: "e.g. company + role" }, jobAd: str, copyFrom: { type: "string", description: "Optional variant id to copy." } },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    run: ({ name, jobAd, copyFrom }) =>
+      S.mutate(`Create variant "${name}"`, (cv) => {
+        cv.variants ||= [];
+        const src = copyFrom ? structuredClone(S.findVariant(cv, copyFrom)) : { hidden: [], overrides: {} };
+        const v = { ...src, id: S.newId("v"), name, jobAd: jobAd ?? src.jobAd ?? "" };
+        cv.variants.push(v);
+        return { id: v.id };
+      }),
+  },
+  {
+    name: "update_variant",
+    description: "Rename a variant or change its stored job ad.",
+    input_schema: {
+      type: "object",
+      properties: { variant: str, name: str, jobAd: str },
+      required: ["variant"],
+      additionalProperties: false,
+    },
+    run: ({ variant, name, jobAd }) =>
+      S.mutate(`Edit variant ${variant}`, (cv) => {
+        const v = S.findVariant(cv, variant);
+        if (name !== undefined) v.name = name;
+        if (jobAd !== undefined) v.jobAd = jobAd;
+        return { ok: true };
+      }),
+  },
+  {
+    name: "delete_variant",
+    description: "Delete a variant (the master CV is not touched).",
+    input_schema: { type: "object", properties: { variant: str }, required: ["variant"], additionalProperties: false },
+    run: ({ variant }) =>
+      S.mutate(`Delete variant ${variant}`, (cv) => {
+        S.findVariant(cv, variant);
+        cv.variants = cv.variants.filter((v) => v.id !== variant);
+        return { ok: true };
+      }),
+  },
+  {
+    name: "set_hidden",
+    description: "Show or hide sections/items in one variant (e.g. hide jobs that are irrelevant to the ad).",
+    input_schema: {
+      type: "object",
+      properties: { variant: str, ids: { type: "array", items: str }, hidden: { type: "boolean" } },
+      required: ["variant", "ids", "hidden"],
+      additionalProperties: false,
+    },
+    run: ({ variant, ids, hidden }) =>
+      S.mutate(`${hidden ? "Hide" : "Show"} ${ids.join(", ")} in ${variant}`, (cv) => {
+        const v = S.findVariant(cv, variant);
+        const set = new Set(v.hidden || []);
+        for (const id of ids) hidden ? set.add(id) : set.delete(id);
+        v.hidden = [...set];
+        return { ok: true };
+      }),
+  },
+  {
+    name: "reset_override",
+    description: "Drop a variant's overrides for one item, section or 'profile', so it shows the master text again.",
+    input_schema: {
+      type: "object",
+      properties: { variant: str, id: { type: "string", description: "item id, section id or 'profile'" } },
+      required: ["variant", "id"],
+      additionalProperties: false,
+    },
+    run: ({ variant, id }) =>
+      S.mutate(`Reset ${id} in ${variant}`, (cv) => {
+        const v = S.findVariant(cv, variant);
+        if (v.overrides) delete v.overrides[id];
+        return { ok: true };
+      }),
+  },
+  {
+    name: "list_versions",
+    description: "List saved versions, newest first. Each is the state just before the change named in its message.",
+    input_schema: { type: "object", properties: { limit: { type: "integer" } }, additionalProperties: false },
+    run: ({ limit }) => S.listVersions(limit || 30),
+  },
+  {
+    name: "restore_version",
+    description: "Restore the CV to a saved version (the current state is saved first, so this can be undone too).",
+    input_schema: { type: "object", properties: { version: str }, required: ["version"], additionalProperties: false },
+    run: ({ version }) => {
+      S.restore(version);
+      return { ok: true };
+    },
+  },
+];
+
+const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+
+/** Run a tool by name. Throws on unknown tool or bad input. */
+export function runTool(name, input = {}) {
+  const t = byName[name];
+  if (!t) throw new Error(`Unknown tool ${name}`);
+  for (const k of t.input_schema.required || []) {
+    if (input[k] === undefined) throw new Error(`Missing "${k}" for ${name}`);
+  }
+  return t.run(input);
+}
+
+/** Tool definitions in the Claude API / MCP shape (without the handler). */
+export const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));

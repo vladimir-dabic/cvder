@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cvder</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <strong class="logo">cvder</strong>
+  <label class="field-inline">CV
+    <select id="variant"></select>
+  </label>
+  <button id="newVariant" title="New CV version for a specific job ad">+ For a job</button>
+  <button id="editVariant" hidden>Job ad</button>
+  <div class="themes" id="themes" title="Theme"></div>
+  <span class="spacer"></span>
+  <button id="historyBtn">History</button>
+  <button id="pdfBtn" class="primary">PDF</button>
+  <button id="chatToggle">AI chat</button>
+</header>
+
+<div class="layout">
+  <aside class="editor" id="editor"></aside>
+  <section class="preview-wrap">
+    <div class="hint" id="previewHint">Click a block in the preview to make it the AI chat topic.</div>
+    <iframe id="preview" title="CV preview"></iframe>
+  </section>
+  <aside class="chat" id="chat">
+    <div class="chat-head">
+      <strong>AI</strong>
+      <span class="muted" id="chatScope"></span>
+      <span class="spacer"></span>
+      <span id="termStatus" class="term"></span>
+      <button id="termOpen" hidden title="Open Terminal with a Claude Code session that listens to this chat">Start terminal</button>
+      <button id="chatReset" class="ghost" title="Clear chat">Clear</button>
+    </div>
+    <div class="chat-log" id="chatLog">
+      <div class="msg sys">This chat sends messages to your Claude Code session in the terminal (/cv-listen). Select a block (click in the preview or ✦) to make it the topic.</div>
+    </div>
+    <form class="chat-form" id="chatForm">
+      <div class="focus-chip" id="focusChip" hidden><span id="focusLabel"></span><button type="button" id="focusClear" aria-label="Remove topic">×</button></div>
+      <textarea id="chatInput" rows="3" placeholder="Write a message… (Enter sends, Shift+Enter new line)"></textarea>
+      <button class="primary" id="chatSend">Send</button>
+    </form>
+  </aside>
+</div>
+
+<dialog id="variantDialog">
+  <form method="dialog" id="variantForm">
+    <h3 id="variantDialogTitle">New version for a job ad</h3>
+    <label>Name <input name="name" required placeholder="e.g. Company X – Frontend"></label>
+    <label>Job ad (paste the text) <textarea name="jobAd" rows="10"></textarea></label>
+    <div class="row">
+      <button value="cancel" formnovalidate class="ghost">Cancel</button>
+      <span class="spacer"></span>
+      <button value="save">Save</button>
+      <button value="tailor" class="primary" id="tailorBtn">Save and tailor with AI</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="historyDialog">
+  <h3>History</h3>
+  <p class="muted">Every change is saved. “Restore” takes the CV back to the state before that change (and that can be undone too).</p>
+  <ul id="historyList" class="history"></ul>
+  <form method="dialog"><button class="ghost">Close</button></form>
+</dialog>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

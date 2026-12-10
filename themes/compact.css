@@ -1,0 +1,7 @@
+:root { --font: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --ink: #222; --muted: #666; --accent: #2e7d5b; --size: 9.5pt; --pad: 11mm 13mm; --sec-gap: 10px; --item-gap: 6px; }
+.theme-compact header { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; }
+.theme-compact .contact { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; margin: 0; }
+.theme-compact .summary { grid-column: 1 / -1; }
+.theme-compact .sec { display: grid; grid-template-columns: 110px 1fr; column-gap: 14px; }
+.theme-compact .sec > h2 { grid-column: 1; grid-row: 1 / span 99; font-size: .95em; }
+.theme-compact .sec > .item { grid-column: 2; }

@@ -1,0 +1,10 @@
+.klotboard/
+# Klotboard (local only)
+.claude/settings.local.json
+.claude/commands/listen.md
+.claude/commands/check-board.md
+node_modules/
+# your personal CV data stays local
+data/cv.json
+data/history/
+data/chat.json

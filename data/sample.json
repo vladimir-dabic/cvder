@@ -1,0 +1,68 @@
+{
+  "profile": {
+    "name": "Ime Prezime",
+    "title": "Frontend Developer",
+    "email": "ime@example.com",
+    "phone": "+381 60 000 0000",
+    "location": "Beograd, Srbija",
+    "links": ["github.com/username", "linkedin.com/in/username"],
+    "summary": "Developer sa iskustvom u izradi web aplikacija. Volim čist kod, dobar UX i alate koji štede vreme."
+  },
+  "theme": "classic",
+  "sections": [
+    {
+      "id": "s_exp",
+      "type": "experience",
+      "title": "Iskustvo",
+      "items": [
+        {
+          "id": "i_job2",
+          "title": "Senior Frontend Developer",
+          "org": "Firma B",
+          "location": "Remote",
+          "from": "2022",
+          "to": "danas",
+          "bullets": [
+            "Vodio prelazak na React + TypeScript.",
+            "Uveo dizajn sistem koji koristi 4 tima."
+          ]
+        },
+        {
+          "id": "i_job1",
+          "title": "Frontend Developer",
+          "org": "Firma A",
+          "location": "Beograd",
+          "from": "2019",
+          "to": "2022",
+          "bullets": ["Razvijao e-commerce platformu.", "Ubrzao učitavanje stranica za 40%."]
+        }
+      ]
+    },
+    {
+      "id": "s_edu",
+      "type": "education",
+      "title": "Obrazovanje",
+      "items": [
+        {
+          "id": "i_edu1",
+          "title": "Diplomirani inženjer informatike",
+          "org": "Univerzitet",
+          "location": "Beograd",
+          "from": "2014",
+          "to": "2018",
+          "bullets": []
+        }
+      ]
+    },
+    {
+      "id": "s_skills",
+      "type": "skills",
+      "title": "Veštine",
+      "items": [
+        { "id": "i_sk1", "title": "Frontend", "text": "React, TypeScript, CSS, Next.js" },
+        { "id": "i_sk2", "title": "Alati", "text": "Git, Figma, Vite, Playwright" }
+      ]
+    }
+  ],
+  "variants": []
+}

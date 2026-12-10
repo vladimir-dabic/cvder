@@ -1,0 +1,52 @@
+// MCP server (stdio): exposes the same CV tools to Claude (Claude Code, Claude Desktop, ...).
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { toolDefs, runTool } from "./tools.js";
+
+const BASE = process.env.CVDER_URL || `http://localhost:${process.env.PORT || 4747}`;
+
+// Only for the terminal session: answer a message from the in-app chat.
+const chatReply = {
+  name: "chat_reply",
+  description:
+    "Answer the user in the cvder in-app chat (the browser). Use it for every CVDER CHAT message you receive from scripts/listen.js, after making the changes. Short, in the user's language, plain text.",
+  input_schema: {
+    type: "object",
+    properties: { text: { type: "string" }, replyTo: { type: "integer", description: "The CVDER CHAT # you are answering." } },
+    required: ["text"],
+    additionalProperties: false,
+  },
+};
+
+async function sendReply(input) {
+  const r = await fetch(`${BASE}/api/chat/reply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return { ok: true, id: data.id };
+}
+
+const server = new Server(
+  { name: "cvder", version: "0.1.0" },
+  {
+    capabilities: { tools: {} },
+    instructions:
+      "cvder keeps a CV as structured data: a master CV (profile + sections of items) and job-specific variants that hide items and override wording. Call get_cv first to see ids. Keep the master CV truthful and complete; tailor to a job ad in a variant (create_variant, set_hidden, update_item with variant). The user previews it at http://localhost:4747. Messages from the in-app chat arrive via scripts/listen.js (see /cv-listen); answer them with chat_reply. When the message names a variant, edits for 'this CV' go to that variant; never invent facts.",
+  },
+);
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: [...toolDefs, chatReply].map(({ name, description, input_schema }) => ({ name, description, inputSchema: input_schema })),
+}));
+
+server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  try {
+    const args = req.params.arguments || {};
+    const result = req.params.name === "chat_reply" ? await sendReply(args) : runTool(req.params.name, args);
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  } catch (e) {
+    return { isError: true, content: [{ type: "text", text: String(e.message || e) }] };
+  }
+});
+
+await server.connect(new StdioServerTransport());
