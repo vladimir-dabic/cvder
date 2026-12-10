@@ -1,8 +1,8 @@
 /* Shared structure for every theme. A theme only sets the variables and a few accents. */
 * { box-sizing: border-box; }
-html { background: #e9e9ec; }
+html { background: transparent; }
 body { margin: 0; font-family: var(--font); color: var(--ink); font-size: var(--size, 10.5pt); line-height: 1.45; }
-.page { display: flex; flex-direction: column; background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: var(--pad, 16mm 18mm); box-shadow: 0 2px 16px rgba(0,0,0,.12); }
+.page { display: flex; flex-direction: column; background: #fff; width: 210mm; min-height: 297mm; margin: 20px auto; padding: var(--pad, 16mm 18mm); box-shadow: 0 1px 3px rgba(40,30,15,.12), 0 12px 40px rgba(40,30,15,.18); }
 .col-side, .col-main { display: contents; }
 h1 { margin: 0; font-family: var(--head-font, var(--font)); font-size: 2.1em; line-height: 1.1; color: var(--accent-strong, var(--ink)); }
 .headline { font-size: 1.15em; color: var(--accent); margin-top: 2px; }

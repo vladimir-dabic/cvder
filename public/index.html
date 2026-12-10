@@ -4,22 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cvder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap">
 <link rel="stylesheet" href="/style.css">
+<script>
+  // Apply the saved light/dark choice before first paint (no flash).
+  try { const m = localStorage.getItem("cvder.mode"); if (m === "light" || m === "dark") document.documentElement.dataset.theme = m; } catch {}
+</script>
 </head>
 <body>
 <header class="topbar">
   <strong class="logo">cvder</strong>
-  <label class="field-inline">CV
-    <select id="variant"></select>
-  </label>
-  <button id="newVariant" title="New CV version for a specific job ad">+ For a job</button>
-  <button id="editVariant" hidden>Job ad</button>
-  <label class="field-inline">Theme <select id="themes"></select></label>
-  <label class="field-inline">Font <select id="font"></select></label>
+  <div class="tb-group">
+    <label class="field-inline">CV <select id="variant"></select></label>
+    <button id="newVariant" title="New CV version for a specific job ad">+ For a job</button>
+    <button id="editVariant" hidden>Job ad</button>
+  </div>
+  <div class="tb-group">
+    <label class="field-inline">Theme <select id="themes"></select></label>
+    <label class="field-inline">Font <select id="font"></select></label>
+  </div>
   <span class="spacer"></span>
-  <button id="historyBtn">History</button>
-  <button id="pdfBtn" class="primary">PDF</button>
-  <button id="chatToggle">AI chat</button>
+  <button id="historyBtn" class="ghost">History</button>
+  <button id="chatToggle" class="ghost">AI chat</button>
+  <button id="modeToggle" class="ghost mode-toggle" title="Light / dark / system"></button>
+  <button id="pdfBtn" class="primary">Export PDF</button>
 </header>
 
 <div class="layout">

@@ -258,8 +258,9 @@ function reloadPreview() {
     const doc = preview.contentDocument;
     preview.contentWindow.scrollTo(0, scroll);
     const st = doc.createElement("style");
-    st.textContent = "@media screen{[data-id]{cursor:pointer}[data-id]:hover{outline:1px dashed #3b5bdb;outline-offset:2px}.cvder-focus{outline:2px solid #3b5bdb!important;outline-offset:2px}}";
+    st.textContent = "@media screen{[data-id]{cursor:pointer}[data-id]:hover{outline:1px dashed #d9502f;outline-offset:3px}.cvder-focus{outline:2px solid #d9502f!important;outline-offset:2px}}";
     doc.head.appendChild(st);
+    fitPreview();
     markPreviewFocus();
     doc.addEventListener("click", (e) => {
       const el = e.target.closest("[data-id]");
@@ -269,6 +270,17 @@ function reloadPreview() {
   const q = state.variant ? `?variant=${encodeURIComponent(state.variant)}` : "";
   preview.src = "/render" + q;
 }
+// Scale the A4 page down to fit the preview column (screen only; print is untouched).
+function fitPreview() {
+  const doc = preview.contentDocument, page = doc?.querySelector(".page");
+  if (!page) return;
+  let st = doc.getElementById("cvder-fit");
+  if (!st) { st = doc.createElement("style"); st.id = "cvder-fit"; doc.head.appendChild(st); }
+  const pageW = 794 + 48; // 210mm at 96dpi + breathing room
+  const z = Math.min(1, preview.clientWidth / pageW);
+  st.textContent = `@media screen { .page { zoom: ${z.toFixed(3)}; } }`;
+}
+new ResizeObserver(() => fitPreview()).observe(preview);
 function markPreviewFocus() {
   const doc = preview.contentDocument;
   if (!doc) return;
@@ -404,6 +416,22 @@ $("#chatReset").onclick = async () => {
   statusLine = null;
   chatState.unanswered = false;
   addMsg("sys", "Chat cleared. The terminal session keeps its context until you reset it there (/clear).");
+};
+// Light / dark / system appearance for the app (the CV itself always stays as printed).
+const MODES = ["system", "light", "dark"];
+const MODE_ICON = { system: "◐", light: "☀", dark: "☾" };
+function applyMode(mode) {
+  if (mode === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = mode;
+  $("#modeToggle").textContent = MODE_ICON[mode];
+  $("#modeToggle").title = `Appearance: ${mode} (click to change)`;
+  store.set("cvder.mode", mode === "system" ? null : mode);
+}
+const urlMode = new URLSearchParams(location.search).get("mode");
+applyMode(MODES.includes(urlMode) ? urlMode : store.get("cvder.mode") || "system");
+$("#modeToggle").onclick = () => {
+  const cur = document.documentElement.dataset.theme || "system";
+  applyMode(MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
 };
 $("#chatToggle").onclick = () => { $("#chat").hidden = !$("#chat").hidden; };
 
