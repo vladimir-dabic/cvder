@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { THEMES, FONTS } from "./store.js";
+import { FONTS, baseTheme, cleanOptions } from "./store.js";
 
 const themesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "themes");
 
@@ -42,13 +42,24 @@ function fontCss(key) {
 const SIDE_TYPES = new Set(["skills"]);
 
 export function renderCv(cv) {
-  const theme = THEMES.includes(cv.theme) ? cv.theme : "classic";
+  const theme = baseTheme(cv.theme);
+  const opts = cleanOptions(cv.options);
   let themeCss = fs.readFileSync(path.join(themesDir, theme + ".css"), "utf8");
   // A theme may load its own web fonts with @import; those must come first in the stylesheet.
   const imports = (themeCss.match(/^@import\s+url\([^)]*\)[^;\n]*;/gm) || []).join("\n");
   themeCss = themeCss.replace(/^@import\s+url\([^)]*\)[^;\n]*;/gm, "");
   const font = fontCss(cv.font);
-  const css = imports + fs.readFileSync(path.join(themesDir, "base.css"), "utf8") + themeCss + font.css;
+  const css =
+    imports +
+    fs.readFileSync(path.join(themesDir, "base.css"), "utf8") +
+    themeCss +
+    font.css +
+    fs.readFileSync(path.join(themesDir, "options.css"), "utf8") +
+    (opts.accent ? `\n:root, body { --accent: ${opts.accent}; }` : "");
+  const dataAttrs = Object.entries(opts)
+    .filter(([k]) => k !== "accent")
+    .map(([k, v]) => ` data-${k}="${esc(v)}"`)
+    .join("");
   const p = cv.profile || {};
   const contact = [p.email, p.phone, p.location, ...(p.links || [])].filter(Boolean);
   // Every block carries its original position (order), so themes can regroup columns without losing order.
@@ -61,7 +72,7 @@ ${s.items.map((it) => item(it, s.type)).join("\n")}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${font.link}
 <style>${css}</style></head>
-<body class="theme-${theme}"><main class="page">
+<body class="theme-${theme}"${dataAttrs}><main class="page">
 <div class="col-side">
 <header data-id="profile" style="order:0">
   <h1>${esc(p.name)}</h1>

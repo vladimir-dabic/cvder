@@ -8,8 +8,8 @@ const store = {
 
 const TYPE_LABEL = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
 const state = {
-  cv: null, rev: 0, themes: [], fonts: [], sectionTypes: [],
-  variant: store.get("cvder.variant") || "",
+  cv: null, rev: 0, themes: [], customThemes: [], options: {}, fonts: [], sectionTypes: [],
+  variant: new URLSearchParams(location.search).get("variant") || store.get("cvder.variant") || "",
   focus: null, // { id, label }
   pendingReload: false,
 };
@@ -24,7 +24,7 @@ async function api(name, input = {}) {
 
 async function loadCv() {
   const data = await (await fetch("/api/cv")).json();
-  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, fonts: data.fonts, sectionTypes: data.sectionTypes });
+  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, customThemes: data.customThemes, options: data.options, fonts: data.fonts, sectionTypes: data.sectionTypes });
   if (state.variant && !variantObj()) setVariant("");
 }
 
@@ -32,12 +32,13 @@ const variantObj = () => (state.cv.variants || []).find((v) => v.id === state.va
 
 function resolved() {
   const cv = state.cv, v = variantObj();
-  if (!v) return { profile: cv.profile, theme: cv.theme, font: cv.font || "theme", sections: cv.sections };
+  if (!v) return { profile: cv.profile, theme: cv.theme, font: cv.font || "theme", options: cv.options || {}, sections: cv.sections };
   const hidden = new Set(v.hidden || []), ov = v.overrides || {};
   return {
     profile: { ...cv.profile, ...(ov.profile || {}) },
     theme: v.theme || cv.theme,
     font: v.font || cv.font || "theme",
+    options: v.options || cv.options || {},
     sections: cv.sections.map((s) => ({ ...s, ...(ov[s.id] || {}), _hidden: hidden.has(s.id),
       items: s.items.map((i) => ({ ...i, ...(ov[i.id] || {}), _hidden: hidden.has(i.id) })) })),
   };
@@ -50,6 +51,7 @@ async function refresh({ editor = true } = {}) {
   if (editor) renderEditor();
   renderTopbar();
   reloadPreview();
+  if (state.variant && !editor) renderMatch();
 }
 
 async function act(name, input, opts) {
@@ -79,10 +81,14 @@ function renderTopbar() {
   sel.value = state.variant;
   $("#editVariant").hidden = !state.variant;
   const theme = resolved().theme;
-  $("#themes").innerHTML = state.themes.map((t) => `<option value="${t}">${t}</option>`).join("");
+  $("#themes").innerHTML = `<optgroup label="Built-in">${state.themes.map((t) => `<option value="${t}">${t}</option>`).join("")}</optgroup>` +
+    (state.customThemes.length ? `<optgroup label="Yours">${state.customThemes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>` : "");
   $("#themes").value = theme;
   $("#font").innerHTML = state.fonts.map((f) => `<option value="${f.key}">${esc(f.label)}</option>`).join("");
   $("#font").value = resolved().font;
+  const tweaks = Object.keys(resolved().options).length;
+  $("#styleBtn").textContent = tweaks ? `Style · ${tweaks}` : "Style";
+  if (!$("#stylePanel").hidden) renderStyle();
   $("#chatScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
 }
 
@@ -90,10 +96,173 @@ $("#variant").onchange = (e) => { setVariant(e.target.value); refresh(); };
 $("#themes").onchange = (e) => act("set_theme", { theme: e.target.value, variant: state.variant || undefined }, { editor: false });
 $("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: state.variant || undefined }, { editor: false });
 
+// ---------- style panel ----------
+const OPT_LABEL = { theme: "Theme", s: "S", m: "M", l: "L", xl: "XL" };
+const SWATCHES = ["#1f6feb", "#0f766e", "#2f855a", "#9a3412", "#d9502f", "#b4235a", "#6d28d9", "#1d1d1f"];
+function renderStyle() {
+  const r = resolved(), opts = r.options || {};
+  $("#styleScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
+  $("#styleOptions").innerHTML = Object.entries(state.options).map(([k, o]) => {
+    if (o.values === "color") {
+      return `<div class="opt"><span>${o.label}</span><div class="color-row">
+        <input type="color" id="accentInput" value="${esc(opts.accent || "#d9502f")}">
+        <div class="swatches">${SWATCHES.map((c) => `<button data-opt="accent" data-val="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div>
+        <div class="seg"><button data-opt="accent" data-val="theme" class="${opts.accent ? "" : "on"}">Theme</button></div></div></div>`;
+    }
+    const cur = opts[k] || "theme";
+    return `<div class="opt"><span>${o.label}</span><div class="seg">${o.values.map((v) =>
+      `<button data-opt="${k}" data-val="${v}" class="${v === cur ? "on" : ""}">${OPT_LABEL[v] || v}</button>`).join("")}</div></div>`;
+  }).join("");
+  const custom = state.customThemes.find((t) => t.id === r.theme);
+  $("#themeDelete").hidden = !custom;
+  $("#themeSave").textContent = custom ? `Update “${custom.name}”` : "Save as theme…";
+}
+const setStyle = (options, extra = {}) => act("set_style", { options, variant: state.variant || undefined, ...extra }, { editor: false });
+$("#styleBtn").onclick = () => {
+  $("#stylePanel").hidden = !$("#stylePanel").hidden;
+  if (!$("#stylePanel").hidden) renderStyle();
+};
+$("#styleClose").onclick = () => ($("#stylePanel").hidden = true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#stylePanel").hidden = true; });
+document.addEventListener("mousedown", (e) => {
+  if (!$("#stylePanel").hidden && !e.target.closest("#stylePanel, #styleBtn")) $("#stylePanel").hidden = true;
+});
+$("#styleOptions").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-opt]");
+  if (b) setStyle({ [b.dataset.opt]: b.dataset.val });
+});
+$("#styleOptions").addEventListener("change", (e) => {
+  if (e.target.id === "accentInput") setStyle({ accent: e.target.value });
+});
+$("#styleReset").onclick = () => setStyle({}, { reset: true });
+const themeSaveBtn = $("#themeSave");
+themeSaveBtn.onclick = async () => {
+  const custom = state.customThemes.find((t) => t.id === resolved().theme);
+  if (custom) return saveTheme(custom.name);
+  const input = document.createElement("input");
+  input.placeholder = "Theme name (Enter)";
+  themeSaveBtn.replaceWith(input);
+  input.focus();
+  input.onkeydown = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); input.replaceWith(themeSaveBtn); }
+    if (e.key === "Enter" && input.value.trim()) { input.replaceWith(themeSaveBtn); saveTheme(input.value.trim()); }
+  };
+};
+async function saveTheme(name) {
+  await act("save_theme", { name, variant: state.variant || undefined }, { editor: false });
+  showToast(`Saved theme “${name}”. It's in the Theme list under “Yours”.`);
+}
+$("#themeDelete").onclick = async () => {
+  if (!confirmDelete($("#themeDelete"))) return;
+  await act("delete_theme", { theme: resolved().theme }, { editor: false });
+};
+
+// ---------- terms: autocomplete, spelling, job match ----------
+let TERMS = { roles: [], skills: [] };
+fetch("/api/terms").then((r) => r.json()).then((t) => (TERMS = t)).catch(() => {});
+
+function acKind(scope, id, field) {
+  if (scope === "profile" && field === "title") return "roles";
+  if (scope !== "item") return "";
+  const sec = state.cv.sections.find((s) => s.items.some((i) => i.id === id));
+  if (sec?.type === "experience" && field === "title") return "roles";
+  if (sec?.type === "skills" && field === "text") return "skills";
+  return "";
+}
+function canonical(token) {
+  const t = token.trim(), low = t.toLowerCase();
+  const s = TERMS.skills.find((s) => s.name.toLowerCase() === low || (s.aliases || []).some((a) => a.toLowerCase() === low) || (s.strictAliases || []).includes(t));
+  return s ? s.name : t;
+}
+const normalizeList = (v) => v.split(",").map((x) => x.trim()).filter(Boolean).map(canonical).join(", ");
+
+const acBox = document.createElement("div");
+acBox.className = "ac";
+acBox.hidden = true;
+document.body.appendChild(acBox);
+let acInput = null, acItems = [], acIndex = 0;
+
+function acSuggest(el) {
+  const list = el.dataset.ac === "skills";
+  const token = (list ? el.value.split(",").pop() : el.value).trim().toLowerCase();
+  if (token.length < 1) return [];
+  const pool = list
+    ? TERMS.skills.map((s) => ({ label: s.name, hint: s.category, keys: [s.name, ...(s.aliases || []), ...(s.strictAliases || [])] }))
+    : TERMS.roles.map((r) => ({ label: r, keys: [r] }));
+  const taken = new Set(list ? el.value.split(",").slice(0, -1).map((x) => x.trim().toLowerCase()) : []);
+  const score = (o) => {
+    if (taken.has(o.label.toLowerCase())) return -1;
+    const ks = o.keys.map((k) => k.toLowerCase());
+    if (ks.some((k) => k === token)) return 3;
+    if (ks.some((k) => k.startsWith(token))) return 2;
+    if (ks.some((k) => k.split(/[\s./-]+/).some((w) => w.startsWith(token)))) return 1;
+    return -1;
+  };
+  return pool.map((o) => [score(o), o]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length).slice(0, 8).map(([, o]) => o);
+}
+function acShow(el) {
+  acInput = el;
+  acItems = acSuggest(el);
+  acIndex = 0;
+  if (!acItems.length || (acItems.length === 1 && acItems[0].label === el.value.split(",").pop().trim())) return acHide();
+  acBox.innerHTML = acItems.map((o, i) => `<div class="ac-item ${i === 0 ? "on" : ""}" data-i="${i}">${esc(o.label)}${o.hint ? `<span>${esc(o.hint)}</span>` : ""}</div>`).join("");
+  const r = el.getBoundingClientRect();
+  Object.assign(acBox.style, { left: r.left + "px", top: r.bottom + 4 + "px", minWidth: Math.max(200, r.width) + "px" });
+  acBox.hidden = false;
+}
+function acHide() { acBox.hidden = true; acItems = []; }
+function acPick(i) {
+  const o = acItems[i], el = acInput;
+  if (!o || !el) return;
+  if (el.dataset.ac === "skills") {
+    const parts = el.value.split(",");
+    parts[parts.length - 1] = " " + o.label;
+    el.value = parts.join(",").replace(/^\s+/, "") + ", ";
+  } else el.value = o.label;
+  acHide();
+  el.focus();
+}
+$("#editor").addEventListener("input", (e) => { if (e.target.dataset.ac) acShow(e.target); });
+$("#editor").addEventListener("keydown", (e) => {
+  if (acBox.hidden || e.target !== acInput) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    acIndex = (acIndex + (e.key === "ArrowDown" ? 1 : acItems.length - 1)) % acItems.length;
+    acBox.querySelectorAll(".ac-item").forEach((n, i) => n.classList.toggle("on", i === acIndex));
+  } else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acPick(acIndex); }
+  else if (e.key === "Escape") acHide();
+}, true);
+$("#editor").addEventListener("focusout", (e) => {
+  if (e.target === acInput) setTimeout(acHide, 150);
+  if (e.target.dataset?.ac === "skills") e.target.value = normalizeList(e.target.value.replace(/,\s*$/, ""));
+});
+acBox.addEventListener("mousedown", (e) => {
+  const it = e.target.closest(".ac-item");
+  if (it) { e.preventDefault(); acPick(Number(it.dataset.i)); }
+});
+$("#editor").addEventListener("scroll", acHide);
+
+async function renderMatch() {
+  const box = $("#jobMatch");
+  if (!box || !state.variant) return;
+  try {
+    const m = await (await fetch(`/api/match?variant=${encodeURIComponent(state.variant)}`)).json();
+    if (m.error) return;
+    if (!variantObj()?.jobAd) { box.innerHTML = `<span class="muted">Add the job ad (Job ad button) to see the job match.</span>`; return; }
+    if (!m.total) { box.innerHTML = `<span class="muted">Job match: no known skills found in the ad.</span>`; return; }
+    const chips = (list, cls) => list.map((n) => `<span class="chip ${cls}">${esc(n)}</span>`).join("");
+    box.innerHTML = `<div class="match-head"><strong>Job match ${m.score}%</strong><span class="muted">${m.have.length} of ${m.total} skills from the ad</span></div>
+      <div class="bar"><i style="width:${m.score}%"></i></div>
+      ${m.missing.length ? `<div class="chips"><span class="muted">Missing:</span>${chips(m.missing, "miss")}</div>` : ""}
+      ${m.have.length ? `<div class="chips"><span class="muted">Have:</span>${chips(m.have, "have")}</div>` : ""}`;
+  } catch {}
+}
+
 // ---------- editor ----------
 function field(label, scope, id, name, value, { area = false, full = false, rows = 3, placeholder = "" } = {}) {
   const cls = ["f", full && "full", scope !== "section" && overridden(scope === "profile" ? "profile" : id, name) && "overridden"].filter(Boolean).join(" ");
-  const attrs = `data-scope="${scope}" data-id="${esc(id)}" data-field="${name}" placeholder="${esc(placeholder)}"`;
+  const ac = acKind(scope, id, name);
+  const attrs = `data-scope="${scope}" data-id="${esc(id)}" data-field="${name}" placeholder="${esc(placeholder)}"${ac ? ` data-ac="${ac}" autocomplete="off"` : ""}`;
   const control = area ? `<textarea ${attrs} rows="${rows}">${esc(value)}</textarea>` : `<input ${attrs} value="${esc(value)}">`;
   return `<label class="${cls}">${label}${control}</label>`;
 }
@@ -130,6 +299,7 @@ function renderEditor() {
   const r = resolved(), v = variantObj(), p = r.profile;
   const note = v ? `<div class="variant-note"><strong>Job version: ${esc(v.name)}</strong><br>
       Edits here apply only to this version (yellow = changed). ◉ hides a block, ↺ restores the master CV text.
+      <div id="jobMatch" class="match"></div>
       <div class="row" style="margin-top:6px"><button data-act="tailor" class="primary">Tailor to the ad with AI</button><span class="spacer"></span><button data-act="del-variant" class="ghost">Delete version</button></div></div>` : "";
   const profile = `<div class="card ${state.focus?.id === "profile" ? "focused" : ""}">
     <div class="card-head"><strong>Header</strong><span class="spacer"></span><button class="icon" data-act="focus" data-id="profile" title="Make it the AI chat topic">✦</button></div>
@@ -157,6 +327,7 @@ function renderEditor() {
   </div>`).join("");
   const addSection = v ? "" : `<div class="card row"><select id="newSectionType">${state.sectionTypes.map((t) => `<option value="${t}">${TYPE_LABEL[t] || t}</option>`).join("")}</select><button data-act="add-section">+ Section</button></div>`;
   $("#editor").innerHTML = welcomeCard() + note + profile + sections + addSection;
+  if (v) renderMatch();
 }
 
 const parseValue = (field, value) =>
@@ -167,6 +338,7 @@ const parseValue = (field, value) =>
 $("#editor").addEventListener("change", async (e) => {
   const el = e.target, { scope, id, field } = el.dataset;
   if (!scope) return;
+  if (el.dataset.ac === "skills") el.value = normalizeList(el.value);
   const value = parseValue(field, el.value);
   const variant = state.variant || undefined;
   if (scope === "profile") await act("update_profile", { fields: { [field]: value }, variant }, { editor: false });

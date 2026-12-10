@@ -15,6 +15,52 @@ const MAX_HISTORY = 300;
 
 export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal"];
 
+// Style options: tweaks on top of any theme (themes/options.css). "theme" = keep what the theme does.
+export const OPTIONS = {
+  header: { label: "Header", values: ["theme", "left", "center", "right"] },
+  density: { label: "Density", values: ["theme", "compact", "airy"] },
+  name: { label: "Name size", values: ["theme", "s", "m", "l", "xl"] },
+  h2: { label: "Section titles", values: ["theme", "underline", "caps", "plain", "bar", "pill"] },
+  dates: { label: "Dates", values: ["theme", "right", "below", "above"] },
+  bullets: { label: "Bullets", values: ["theme", "dot", "dash", "arrow", "square", "none"] },
+  accent: { label: "Accent color", values: "color" }, // "#rrggbb" or absent
+};
+
+/** Keep only valid options; drop "theme"/empty values (= no override). */
+export function cleanOptions(opts = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(opts || {})) {
+    const def = OPTIONS[k];
+    if (!def || v == null || v === "" || v === "theme") continue;
+    if (def.values === "color") {
+      if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase();
+    } else if (def.values.includes(v)) out[k] = v;
+  }
+  return out;
+}
+
+// Your own themes: a named base theme + font + options, saved in the workspace (themes.json).
+const customFile = () => path.join(dataDir(), "themes.json");
+export function customThemes() {
+  try {
+    return JSON.parse(fs.readFileSync(customFile(), "utf8"));
+  } catch {
+    return [];
+  }
+}
+export function saveCustomThemes(list) {
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(customFile(), JSON.stringify(list, null, 2));
+}
+export function allThemeIds() {
+  return [...THEMES, ...customThemes().map((t) => t.id)];
+}
+/** The built-in CSS theme behind a theme id (a custom theme points at its base). */
+export function baseTheme(id) {
+  if (THEMES.includes(id)) return id;
+  return customThemes().find((t) => t.id === id)?.base || "classic";
+}
+
 // Font pairs (Google Fonts). "theme" keeps the theme's own fonts.
 export const FONTS = {
   theme: { label: "Theme default" },
@@ -101,7 +147,7 @@ export function pick(obj, keys) {
 
 /** The CV as it should be shown: master, or master + a variant's hidden blocks and overrides. */
 export function resolve(cv, variantId) {
-  const base = { profile: cv.profile, sections: cv.sections, theme: cv.theme, font: cv.font || "theme" };
+  const base = { profile: cv.profile, sections: cv.sections, theme: cv.theme, font: cv.font || "theme", options: cleanOptions(cv.options) };
   if (!variantId) return structuredClone(base);
   const v = findVariant(cv, variantId);
   const hidden = new Set(v.hidden || []);
@@ -110,6 +156,7 @@ export function resolve(cv, variantId) {
     profile: { ...cv.profile, ...(ov.profile || {}) },
     theme: v.theme || cv.theme,
     font: v.font || cv.font || "theme",
+    options: v.options ? cleanOptions(v.options) : cleanOptions(cv.options),
     sections: cv.sections
       .filter((s) => !hidden.has(s.id))
       .map((s) => ({

@@ -10,6 +10,7 @@ import * as chat from "./chatbus.js";
 import { openTerminal } from "./terminal.js";
 import { toText } from "./importer.js";
 import * as G from "./guides.js";
+import * as T from "./terms.js";
 import * as W from "./workspace.js";
 import { exportPdf } from "./exporter.js";
 import { chooseFolder, reveal } from "./finder.js";
@@ -41,7 +42,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: "Forbidden origin" });
     }
     if (req.method === "GET" && url.pathname === "/api/cv") {
-      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
+      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, customThemes: S.customThemes(), options: S.OPTIONS, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
     }
     if (req.method === "GET" && url.pathname === "/api/rev") return send(res, 200, { rev: S.revision() });
     if (req.method === "GET" && url.pathname === "/api/tools") return send(res, 200, toolDefs);
@@ -61,6 +62,14 @@ const server = http.createServer(async (req, res) => {
       res.on("close", () => ac.abort());
       const wait = Math.min(Number(url.searchParams.get("wait") || 25), 55) * 1000;
       return send(res, 200, { messages: await chat.next(wait, ac.signal) });
+    }
+    // --- terms (autocomplete) + job match ---
+    if (req.method === "GET" && url.pathname === "/api/terms") return send(res, 200, T.terms());
+    if (req.method === "GET" && url.pathname === "/api/match") {
+      const cv = S.load();
+      const variant = url.searchParams.get("variant");
+      const v = S.findVariant(cv, variant);
+      return send(res, 200, T.matchJob(S.resolve(cv, variant), v.jobAd || ""));
     }
     // --- workspace folder + PDF export ---
     if (req.method === "GET" && url.pathname === "/api/workspace") return send(res, 200, W.info());

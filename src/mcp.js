@@ -31,7 +31,7 @@ const server = new Server(
   {
     capabilities: { tools: {} },
     instructions:
-      "cvder keeps a CV as structured data: a master CV (profile + sections of items) and job-specific variants that hide items and override wording. Call get_cv first to see ids. Keep the master CV truthful and complete; tailor to a job ad in a variant (create_variant, set_hidden, update_item with variant). The user previews it at http://localhost:4747. Messages from the in-app chat arrive via scripts/listen.js (see /cv-listen); answer them with chat_reply. When the message names a variant, edits for 'this CV' go to that variant; never invent facts. Before writing, tailoring, reviewing or importing, read the matching guide (list_guides / get_guide): they are the user's own rules.",
+      "cvder keeps a CV as structured data: a master CV (profile + sections of items) and job-specific variants that hide items and override wording. Call get_cv first to see ids. Keep the master CV truthful and complete; tailor to a job ad in a variant (create_variant, set_hidden, update_item with variant). The user previews it at http://localhost:4747. Messages from the in-app chat arrive via scripts/listen.js (see /cv-listen); answer them with chat_reply. When the message names a variant, edits for 'this CV' go to that variant; never invent facts. Before writing, tailoring, reviewing or importing, read the matching guide (list_guides / get_guide): they are the user's own rules. For the look, a theme is only a starting point: tweak it with set_style (header alignment, accent color, density, name size, section titles, dates, bullets) and set_font, and offer save_theme; check the result with `npm run shots`.",
   },
 );
 

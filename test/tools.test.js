@@ -68,3 +68,46 @@ test("import_cv replace + append, guides", async () => {
   assert.match(runTool("get_guide", { name: "tailor" }), /variant/);
   assert.throws(() => runTool("get_guide", { name: "../x" }), /Bad guide/);
 });
+
+test("style options, saved themes", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const S = await import("../src/store.js");
+  const { renderCv } = await import("../src/render.js");
+  runTool("set_theme", { theme: "modern" });
+  runTool("set_style", { options: { header: "center", accent: "#0F766E", bullets: "bogus" } });
+  let cv = S.load();
+  assert.deepEqual(cv.options, { header: "center", accent: "#0f766e" }, "invalid values dropped, color normalised");
+  let html = renderCv(S.resolve(cv));
+  assert.match(html, /data-header="center"/);
+  assert.match(html, /--accent: #0f766e/);
+  runTool("set_style", { options: { header: "theme" } });
+  assert.deepEqual(S.load().options, { accent: "#0f766e" });
+
+  const t = runTool("save_theme", { name: "Mine" });
+  assert.equal(t.base, "modern");
+  assert.equal(S.load().theme, t.id);
+  runTool("set_theme", { theme: "classic" });
+  runTool("set_style", { reset: true });
+  runTool("set_theme", { theme: t.id });
+  cv = S.load();
+  assert.deepEqual(cv.options, { accent: "#0f766e" }, "saved theme brings its options back");
+  assert.match(renderCv(S.resolve(cv)), /theme-modern/);
+  runTool("delete_theme", { theme: t.id });
+  assert.equal(S.load().theme, "modern");
+  assert.throws(() => runTool("set_theme", { theme: "nope" }), /Unknown theme/);
+});
+
+test("terms: extract, normalize, match_job", async () => {
+  const T = await import("../src/terms.js");
+  const { runTool } = await import("../src/tools.js");
+  const names = T.extract("React, Next.js, TypeScript and REST APIs; k8s. Let us go and rest.").map((x) => x.name);
+  for (const n of ["React", "Next.js", "TypeScript", "REST", "Kubernetes"]) assert.ok(names.includes(n), n);
+  assert.ok(!names.includes("Go"), "lowercase 'go' is not Go");
+  assert.equal(T.normalize("nextjs"), "Next.js");
+  assert.equal(T.normalize("unknownthing"), "unknownthing");
+  const m = runTool("match_job", { jobAd: "We need Figma and Kubernetes" });
+  assert.equal(m.total, 2);
+  assert.ok(m.missing.includes("Kubernetes"));
+  runTool("add_term", { name: "Zod", aliases: ["zod.js"], category: "Frontend" });
+  assert.equal(T.normalize("zod.js"), "Zod");
+});

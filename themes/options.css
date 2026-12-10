@@ -1,0 +1,46 @@
+/* Style options: tweaks on top of any theme. Loaded after the theme, set as data-* attributes on <body>.
+   They win over the theme on purpose (!important): an option is an explicit choice by the user. */
+
+/* header alignment */
+body[data-header="left"] header { text-align: left !important; }
+body[data-header="left"] .contact { justify-content: flex-start !important; }
+body[data-header="center"] header, body[data-header="right"] header { border-left: 0 !important; padding-left: 0 !important; }
+body[data-header="center"] header { text-align: center !important; }
+body[data-header="center"] .contact { justify-content: center !important; }
+body[data-header="right"] header { text-align: right !important; }
+body[data-header="right"] .contact { justify-content: flex-end !important; }
+
+/* density: font size, spacing, page margins */
+body[data-density="compact"] { --size: 9.4pt; --sec-gap: 10px; --item-gap: 6px; --pad: 11mm 13mm; }
+body[data-density="airy"] { --size: 11pt; --sec-gap: 22px; --item-gap: 14px; --pad: 20mm 22mm; }
+
+/* name size */
+body[data-name="s"] h1 { font-size: 1.6em !important; }
+body[data-name="m"] h1 { font-size: 2.1em !important; }
+body[data-name="l"] h1 { font-size: 2.8em !important; }
+body[data-name="xl"] h1 { font-size: 3.6em !important; line-height: 1 !important; }
+
+/* section titles */
+body[data-h2] h2::before, body[data-h2] h2::after { content: none !important; }
+body[data-h2] h2 { border: 0 !important; padding: 0 !important; background: none !important; display: block !important; }
+body[data-h2="underline"] h2 { border-bottom: 1.5px solid var(--accent) !important; padding-bottom: 3px !important; }
+body[data-h2="caps"] h2 { text-transform: uppercase !important; letter-spacing: .12em !important; font-size: .9em !important; }
+body[data-h2="plain"] h2 { text-transform: none !important; letter-spacing: 0 !important; font-size: 1.2em !important; }
+body[data-h2="bar"] h2 { border-left: 4px solid var(--accent) !important; padding-left: 8px !important; text-transform: none !important; letter-spacing: 0 !important; }
+body[data-h2="pill"] h2 { display: inline-block !important; background: var(--accent) !important; color: #fff !important; padding: 2px 10px !important; border-radius: 999px !important; font-size: .85em !important; text-transform: uppercase !important; letter-spacing: .08em !important; }
+
+/* dates position */
+body[data-dates="right"] .item-head { flex-direction: row !important; justify-content: space-between !important; }
+body[data-dates="below"] .item-head { flex-direction: column !important; align-items: flex-start !important; gap: 0 !important; }
+body[data-dates="above"] .item-head { flex-direction: column-reverse !important; align-items: flex-start !important; gap: 0 !important; }
+
+/* bullets */
+body[data-bullets] ul { list-style: none !important; padding-left: 1.1em !important; }
+body[data-bullets] li { position: relative; }
+body[data-bullets] li::before { position: absolute; left: -1.1em; color: var(--accent); }
+body[data-bullets="dot"] li::before { content: "•" !important; }
+body[data-bullets="dash"] li::before { content: "–" !important; }
+body[data-bullets="arrow"] li::before { content: "›" !important; }
+body[data-bullets="square"] li::before { content: "▪" !important; }
+body[data-bullets="none"] ul { padding-left: 0 !important; }
+body[data-bullets="none"] li::before { content: none !important; }

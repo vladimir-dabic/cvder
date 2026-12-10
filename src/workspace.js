@@ -10,7 +10,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const LEGACY_DIR = path.join(root, "data");
 export const DEFAULT_DIR = path.join(os.homedir(), "Documents", "cvder");
 const CONFIG = path.join(os.homedir(), ".config", "cvder", "config.json");
-const ITEMS = ["cv.json", "history", "guides", "chat.json"];
+const ITEMS = ["cv.json", "history", "guides", "chat.json", "themes.json", "terms.json"];
 
 function readConfig() {
   try {

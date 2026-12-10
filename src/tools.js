@@ -2,6 +2,7 @@
 import * as S from "./store.js";
 import * as G from "./guides.js";
 import { exportPdf } from "./exporter.js";
+import * as T from "./terms.js";
 
 const str = { type: "string" };
 const itemFields = {
@@ -188,21 +189,98 @@ export const tools = [
       }),
   },
   {
+    name: "list_themes",
+    description: "List built-in themes, your saved themes (with their font and options) and the style options you can set with set_style.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    run: () => ({ builtIn: S.THEMES, yours: S.customThemes(), options: S.OPTIONS, fonts: Object.keys(S.FONTS) }),
+  },
+  {
     name: "set_theme",
-    description: `Set the visual theme: ${S.THEMES.join(", ")}. With variant: only for that variant.`,
+    description:
+      "Switch the theme: a built-in one (classic, modern, compact, sidebar, timeline, editorial, terminal) or a saved one (id from list_themes). A built-in theme keeps your current font and style options; a saved theme applies its own font and options. With variant: only for that variant.",
     input_schema: {
       type: "object",
-      properties: { theme: { type: "string", enum: S.THEMES }, variant: variantArg },
+      properties: { theme: str, variant: variantArg },
       required: ["theme"],
       additionalProperties: false,
     },
     run: ({ theme, variant }) =>
       S.mutate(`Theme ${theme}`, (cv) => {
-        if (!S.THEMES.includes(theme)) throw new Error(`Unknown theme ${theme}`);
-        if (variant) S.findVariant(cv, variant).theme = theme;
-        else cv.theme = theme;
+        if (!S.allThemeIds().includes(theme)) throw new Error(`Unknown theme ${theme}. Use list_themes.`);
+        const target = variant ? S.findVariant(cv, variant) : cv;
+        target.theme = theme;
+        const custom = S.customThemes().find((t) => t.id === theme);
+        if (custom) {
+          target.font = custom.font || "theme";
+          target.options = { ...custom.options };
+        }
         return { ok: true };
       }),
+  },
+  {
+    name: "set_style",
+    description: `Tweak the look on top of the current theme, without changing theme. Only the given options change; "theme" resets one to the theme's default. Options: ${Object.entries(S.OPTIONS)
+      .map(([k, o]) => `${k} (${o.values === "color" ? "#rrggbb" : o.values.join("|")})`)
+      .join(", ")}. reset: true clears all tweaks first. With variant: only for that variant.`,
+    input_schema: {
+      type: "object",
+      properties: {
+        options: {
+          type: "object",
+          properties: Object.fromEntries(
+            Object.entries(S.OPTIONS).map(([k, o]) => [k, o.values === "color" ? { type: "string", description: "#rrggbb, or 'theme'" } : { type: "string", enum: o.values }]),
+          ),
+          additionalProperties: false,
+        },
+        reset: { type: "boolean" },
+        variant: variantArg,
+      },
+      additionalProperties: false,
+    },
+    run: ({ options = {}, reset, variant }) =>
+      S.mutate(`Style ${reset ? "reset" : Object.entries(options).map(([k, v]) => `${k}=${v}`).join(", ")}`, (cv) => {
+        const target = variant ? S.findVariant(cv, variant) : cv;
+        const merged = { ...(reset ? {} : variant ? (target.options ?? cv.options) : target.options), ...options };
+        for (const [k, v] of Object.entries(options)) if (v === "theme" || v === "") delete merged[k];
+        target.options = S.cleanOptions(merged);
+        return { options: target.options };
+      }),
+  },
+  {
+    name: "save_theme",
+    description: "Save the current look (theme + font + style options, of the master CV or a variant) as your own named theme. Saving with an existing name updates it.",
+    input_schema: { type: "object", properties: { name: str, variant: variantArg }, required: ["name"], additionalProperties: false },
+    run: ({ name, variant }) => {
+      const cv = S.load();
+      const r = S.resolve(cv, variant);
+      const list = S.customThemes();
+      const existing = list.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
+      const theme = existing || { id: "my-" + S.newId("t").slice(2) };
+      Object.assign(theme, { name: name.trim(), base: S.baseTheme(r.theme), font: r.font, options: r.options });
+      if (!existing) list.push(theme);
+      S.saveCustomThemes(list);
+      S.mutate(`Save theme "${theme.name}"`, (c) => {
+        const target = variant ? S.findVariant(c, variant) : c;
+        target.theme = theme.id;
+      });
+      return theme;
+    },
+  },
+  {
+    name: "delete_theme",
+    description: "Delete one of your saved themes. CVs using it fall back to its base theme (their font and options stay).",
+    input_schema: { type: "object", properties: { theme: str }, required: ["theme"], additionalProperties: false },
+    run: ({ theme }) => {
+      const list = S.customThemes();
+      const t = list.find((x) => x.id === theme);
+      if (!t) throw new Error(`Saved theme "${theme}" not found`);
+      S.saveCustomThemes(list.filter((x) => x !== t));
+      S.mutate(`Delete theme "${t.name}"`, (cv) => {
+        if (cv.theme === t.id) cv.theme = t.base;
+        for (const v of cv.variants || []) if (v.theme === t.id) v.theme = t.base;
+      });
+      return { ok: true };
+    },
   },
   {
     name: "set_font",
@@ -369,6 +447,29 @@ export const tools = [
     description: "Save the CV (or a variant) as a PDF into the workspace's exports/ folder. Returns the file path.",
     input_schema: { type: "object", properties: { variant: variantArg }, additionalProperties: false },
     run: ({ variant }) => exportPdf({ variant }),
+  },
+  {
+    name: "match_job",
+    description:
+      "Instant, non-AI check of a job ad against the CV: which known skills/technologies the ad mentions, which the CV shows (have) and which it doesn't (missing). Pass a variant (uses its stored jobAd and its resolved CV) or a jobAd text (checked against the master CV). Use it before and after tailoring.",
+    input_schema: { type: "object", properties: { variant: variantArg, jobAd: str }, additionalProperties: false },
+    run: ({ variant, jobAd }) => {
+      const cv = S.load();
+      const ad = jobAd ?? (variant ? S.findVariant(cv, variant).jobAd : "");
+      if (!ad) throw new Error("No job ad: pass jobAd, or a variant that has one.");
+      return T.matchJob(S.resolve(cv, variant), ad);
+    },
+  },
+  {
+    name: "add_term",
+    description: "Add a skill/technology (with aliases and a category) or a role title to the user's terms list, used for autocomplete, spelling and job matching.",
+    input_schema: {
+      type: "object",
+      properties: { kind: { type: "string", enum: ["skill", "role"] }, name: str, aliases: { type: "array", items: str }, category: str },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    run: (input) => T.addTerm(input),
   },
   {
     name: "list_versions",

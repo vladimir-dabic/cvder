@@ -1,0 +1,1105 @@
+{
+ "_note": "Built-in terms. Add your own in the working folder's terms.json (same shape) or with the add_term tool.",
+ "roles": [
+  "Frontend Developer",
+  "Frontend Engineer",
+  "Senior Frontend Developer",
+  "Senior Frontend Engineer",
+  "Lead Frontend Engineer",
+  "Backend Developer",
+  "Backend Engineer",
+  "Senior Backend Engineer",
+  "Full Stack Developer",
+  "Full Stack Engineer",
+  "Senior Full Stack Engineer",
+  "Software Engineer",
+  "Senior Software Engineer",
+  "Staff Software Engineer",
+  "Principal Engineer",
+  "Software Developer",
+  "Web Developer",
+  "Mobile Developer",
+  "iOS Developer",
+  "Android Developer",
+  "React Developer",
+  "React Native Developer",
+  "JavaScript Developer",
+  "TypeScript Developer",
+  "Node.js Developer",
+  "Python Developer",
+  "Java Developer",
+  ".NET Developer",
+  "DevOps Engineer",
+  "Site Reliability Engineer",
+  "Platform Engineer",
+  "Cloud Engineer",
+  "Data Engineer",
+  "Data Scientist",
+  "Data Analyst",
+  "Machine Learning Engineer",
+  "AI Engineer",
+  "QA Engineer",
+  "Test Automation Engineer",
+  "Security Engineer",
+  "Solutions Architect",
+  "Software Architect",
+  "Technical Lead",
+  "Tech Lead",
+  "Engineering Manager",
+  "Head of Engineering",
+  "CTO",
+  "Product Manager",
+  "Product Owner",
+  "Scrum Master",
+  "UX Designer",
+  "UI Designer",
+  "Product Designer",
+  "UX/UI Designer",
+  "Design Engineer",
+  "Creative Technologist",
+  "Developer Advocate",
+  "Technical Writer",
+  "Consultant",
+  "Freelance Developer",
+  "Intern",
+  "Junior Developer"
+ ],
+ "skills": [
+  {
+   "name": "JavaScript",
+   "category": "Languages",
+   "aliases": [
+    "js",
+    "ecmascript",
+    "es6",
+    "es2015"
+   ]
+  },
+  {
+   "name": "TypeScript",
+   "category": "Languages",
+   "aliases": [
+    "ts"
+   ]
+  },
+  {
+   "name": "Python",
+   "category": "Languages",
+   "aliases": [
+    "py",
+    "python3"
+   ]
+  },
+  {
+   "name": "Java",
+   "category": "Languages"
+  },
+  {
+   "name": "Kotlin",
+   "category": "Languages"
+  },
+  {
+   "name": "Swift",
+   "category": "Languages",
+   "strict": true
+  },
+  {
+   "name": "Objective-C",
+   "category": "Languages",
+   "aliases": [
+    "objc",
+    "obj-c"
+   ]
+  },
+  {
+   "name": "C#",
+   "category": "Languages",
+   "aliases": [
+    "csharp",
+    "c sharp"
+   ]
+  },
+  {
+   "name": "C++",
+   "category": "Languages",
+   "aliases": [
+    "cpp"
+   ]
+  },
+  {
+   "name": "C",
+   "category": "Languages",
+   "strict": true
+  },
+  {
+   "name": "Go",
+   "category": "Languages",
+   "aliases": [
+    "golang"
+   ],
+   "strict": true
+  },
+  {
+   "name": "Rust",
+   "category": "Languages"
+  },
+  {
+   "name": "Ruby",
+   "category": "Languages"
+  },
+  {
+   "name": "PHP",
+   "category": "Languages"
+  },
+  {
+   "name": "Scala",
+   "category": "Languages"
+  },
+  {
+   "name": "Elixir",
+   "category": "Languages"
+  },
+  {
+   "name": "Dart",
+   "category": "Languages"
+  },
+  {
+   "name": "R",
+   "category": "Languages",
+   "strict": true
+  },
+  {
+   "name": "SQL",
+   "category": "Languages"
+  },
+  {
+   "name": "Bash",
+   "category": "Languages",
+   "aliases": [
+    "shell scripting",
+    "shell"
+   ]
+  },
+  {
+   "name": "HTML",
+   "category": "Frontend",
+   "aliases": [
+    "html5"
+   ]
+  },
+  {
+   "name": "CSS",
+   "category": "Frontend",
+   "aliases": [
+    "css3"
+   ]
+  },
+  {
+   "name": "Sass",
+   "category": "Frontend",
+   "aliases": [
+    "scss"
+   ]
+  },
+  {
+   "name": "Less",
+   "category": "Frontend",
+   "strict": true
+  },
+  {
+   "name": "Tailwind CSS",
+   "category": "Frontend",
+   "aliases": [
+    "tailwind",
+    "tailwindcss"
+   ]
+  },
+  {
+   "name": "Bootstrap",
+   "category": "Frontend"
+  },
+  {
+   "name": "CSS Modules",
+   "category": "Frontend"
+  },
+  {
+   "name": "styled-components",
+   "category": "Frontend",
+   "aliases": [
+    "styled components"
+   ]
+  },
+  {
+   "name": "React",
+   "category": "Frontend",
+   "aliases": [
+    "react.js",
+    "reactjs"
+   ]
+  },
+  {
+   "name": "Next.js",
+   "category": "Frontend",
+   "aliases": [
+    "nextjs",
+    "next js"
+   ]
+  },
+  {
+   "name": "Vue.js",
+   "category": "Frontend",
+   "aliases": [
+    "vue",
+    "vuejs",
+    "vue 3"
+   ]
+  },
+  {
+   "name": "Nuxt",
+   "category": "Frontend",
+   "aliases": [
+    "nuxt.js",
+    "nuxtjs"
+   ]
+  },
+  {
+   "name": "Angular",
+   "category": "Frontend",
+   "aliases": [
+    "angularjs",
+    "angular.js"
+   ]
+  },
+  {
+   "name": "Svelte",
+   "category": "Frontend"
+  },
+  {
+   "name": "SvelteKit",
+   "category": "Frontend",
+   "aliases": [
+    "svelte kit"
+   ]
+  },
+  {
+   "name": "Solid.js",
+   "category": "Frontend",
+   "aliases": [
+    "solidjs"
+   ]
+  },
+  {
+   "name": "Remix",
+   "category": "Frontend"
+  },
+  {
+   "name": "Astro",
+   "category": "Frontend",
+   "strict": true
+  },
+  {
+   "name": "Redux",
+   "category": "Frontend",
+   "aliases": [
+    "redux toolkit",
+    "rtk"
+   ]
+  },
+  {
+   "name": "Zustand",
+   "category": "Frontend"
+  },
+  {
+   "name": "MobX",
+   "category": "Frontend"
+  },
+  {
+   "name": "React Query",
+   "category": "Frontend",
+   "aliases": [
+    "tanstack query"
+   ]
+  },
+  {
+   "name": "RxJS",
+   "category": "Frontend"
+  },
+  {
+   "name": "jQuery",
+   "category": "Frontend"
+  },
+  {
+   "name": "Web Components",
+   "category": "Frontend",
+   "aliases": [
+    "custom elements"
+   ]
+  },
+  {
+   "name": "WebGL",
+   "category": "Frontend"
+  },
+  {
+   "name": "Three.js",
+   "category": "Frontend",
+   "aliases": [
+    "threejs"
+   ]
+  },
+  {
+   "name": "D3.js",
+   "category": "Frontend",
+   "aliases": [
+    "d3",
+    "d3js"
+   ]
+  },
+  {
+   "name": "Storybook",
+   "category": "Frontend"
+  },
+  {
+   "name": "Accessibility",
+   "category": "Frontend",
+   "aliases": [
+    "a11y",
+    "wcag"
+   ]
+  },
+  {
+   "name": "Responsive design",
+   "category": "Frontend",
+   "aliases": [
+    "responsive web design"
+   ]
+  },
+  {
+   "name": "PWA",
+   "category": "Frontend",
+   "aliases": [
+    "progressive web app",
+    "progressive web apps"
+   ]
+  },
+  {
+   "name": "Webpack",
+   "category": "Frontend"
+  },
+  {
+   "name": "Vite",
+   "category": "Frontend"
+  },
+  {
+   "name": "esbuild",
+   "category": "Frontend"
+  },
+  {
+   "name": "Babel",
+   "category": "Frontend"
+  },
+  {
+   "name": "Node.js",
+   "category": "Backend",
+   "aliases": [
+    "node",
+    "nodejs"
+   ]
+  },
+  {
+   "name": "Express",
+   "category": "Backend",
+   "aliases": [
+    "Express.js",
+    "ExpressJS"
+   ],
+   "strict": true
+  },
+  {
+   "name": "NestJS",
+   "category": "Backend",
+   "aliases": [
+    "nest.js"
+   ]
+  },
+  {
+   "name": "Fastify",
+   "category": "Backend"
+  },
+  {
+   "name": "Deno",
+   "category": "Backend"
+  },
+  {
+   "name": "Bun",
+   "category": "Backend",
+   "strict": true
+  },
+  {
+   "name": "Django",
+   "category": "Backend"
+  },
+  {
+   "name": "Flask",
+   "category": "Backend"
+  },
+  {
+   "name": "FastAPI",
+   "category": "Backend"
+  },
+  {
+   "name": "Spring",
+   "category": "Backend",
+   "aliases": [
+    "Spring Boot",
+    "SpringBoot"
+   ],
+   "strict": true
+  },
+  {
+   "name": ".NET",
+   "category": "Backend",
+   "aliases": [
+    "dotnet",
+    "asp.net",
+    ".net core"
+   ]
+  },
+  {
+   "name": "Ruby on Rails",
+   "category": "Backend",
+   "aliases": [
+    "rails",
+    "ror"
+   ]
+  },
+  {
+   "name": "Laravel",
+   "category": "Backend"
+  },
+  {
+   "name": "Symfony",
+   "category": "Backend"
+  },
+  {
+   "name": "Phoenix",
+   "category": "Backend",
+   "strict": true
+  },
+  {
+   "name": "GraphQL",
+   "category": "Backend",
+   "aliases": [
+    "gql"
+   ]
+  },
+  {
+   "name": "REST",
+   "category": "Backend",
+   "aliases": [
+    "REST API",
+    "REST APIs",
+    "RESTful"
+   ],
+   "strict": true
+  },
+  {
+   "name": "gRPC",
+   "category": "Backend"
+  },
+  {
+   "name": "WebSockets",
+   "category": "Backend",
+   "aliases": [
+    "websocket"
+   ]
+  },
+  {
+   "name": "Microservices",
+   "category": "Backend",
+   "aliases": [
+    "microservice"
+   ]
+  },
+  {
+   "name": "Serverless",
+   "category": "Backend"
+  },
+  {
+   "name": "tRPC",
+   "category": "Backend"
+  },
+  {
+   "name": "Prisma",
+   "category": "Backend"
+  },
+  {
+   "name": "Kafka",
+   "category": "Backend",
+   "aliases": [
+    "apache kafka"
+   ]
+  },
+  {
+   "name": "RabbitMQ",
+   "category": "Backend"
+  },
+  {
+   "name": "OAuth",
+   "category": "Backend",
+   "aliases": [
+    "oauth2",
+    "oauth 2.0"
+   ]
+  },
+  {
+   "name": "PostgreSQL",
+   "category": "Databases",
+   "aliases": [
+    "postgres",
+    "psql"
+   ]
+  },
+  {
+   "name": "MySQL",
+   "category": "Databases"
+  },
+  {
+   "name": "MariaDB",
+   "category": "Databases"
+  },
+  {
+   "name": "SQLite",
+   "category": "Databases"
+  },
+  {
+   "name": "MongoDB",
+   "category": "Databases",
+   "aliases": [
+    "mongo"
+   ]
+  },
+  {
+   "name": "Redis",
+   "category": "Databases"
+  },
+  {
+   "name": "Elasticsearch",
+   "category": "Databases",
+   "aliases": [
+    "elastic search",
+    "ELK"
+   ]
+  },
+  {
+   "name": "DynamoDB",
+   "category": "Databases"
+  },
+  {
+   "name": "Cassandra",
+   "category": "Databases"
+  },
+  {
+   "name": "Firebase",
+   "category": "Databases",
+   "aliases": [
+    "firestore"
+   ]
+  },
+  {
+   "name": "Supabase",
+   "category": "Databases"
+  },
+  {
+   "name": "Snowflake",
+   "category": "Databases"
+  },
+  {
+   "name": "BigQuery",
+   "category": "Databases",
+   "aliases": [
+    "big query"
+   ]
+  },
+  {
+   "name": "AWS",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "amazon web services"
+   ]
+  },
+  {
+   "name": "Azure",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "microsoft azure"
+   ]
+  },
+  {
+   "name": "Google Cloud",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "gcp",
+    "google cloud platform"
+   ]
+  },
+  {
+   "name": "Docker",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Kubernetes",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "k8s"
+   ]
+  },
+  {
+   "name": "Terraform",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Ansible",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Helm",
+   "category": "Cloud & DevOps",
+   "strict": true
+  },
+  {
+   "name": "CI/CD",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "ci cd",
+    "continuous integration",
+    "continuous delivery",
+    "continuous deployment"
+   ]
+  },
+  {
+   "name": "GitHub Actions",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "gh actions"
+   ]
+  },
+  {
+   "name": "GitLab CI",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "gitlab ci/cd"
+   ]
+  },
+  {
+   "name": "Jenkins",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "CircleCI",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Vercel",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Netlify",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Cloudflare",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "cloudflare workers"
+   ]
+  },
+  {
+   "name": "Nginx",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Linux",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Prometheus",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Grafana",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Datadog",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "Sentry",
+   "category": "Cloud & DevOps"
+  },
+  {
+   "name": "OpenTelemetry",
+   "category": "Cloud & DevOps",
+   "aliases": [
+    "otel"
+   ]
+  },
+  {
+   "name": "Jest",
+   "category": "Testing"
+  },
+  {
+   "name": "Vitest",
+   "category": "Testing"
+  },
+  {
+   "name": "Mocha",
+   "category": "Testing"
+  },
+  {
+   "name": "Cypress",
+   "category": "Testing"
+  },
+  {
+   "name": "Playwright",
+   "category": "Testing"
+  },
+  {
+   "name": "Selenium",
+   "category": "Testing"
+  },
+  {
+   "name": "Testing Library",
+   "category": "Testing",
+   "aliases": [
+    "react testing library",
+    "rtl"
+   ]
+  },
+  {
+   "name": "Unit testing",
+   "category": "Testing",
+   "aliases": [
+    "unit tests"
+   ]
+  },
+  {
+   "name": "TDD",
+   "category": "Testing",
+   "aliases": [
+    "test-driven development",
+    "test driven development"
+   ]
+  },
+  {
+   "name": "E2E testing",
+   "category": "Testing",
+   "aliases": [
+    "end-to-end testing",
+    "e2e tests"
+   ]
+  },
+  {
+   "name": "Git",
+   "category": "Tools"
+  },
+  {
+   "name": "GitHub",
+   "category": "Tools"
+  },
+  {
+   "name": "GitLab",
+   "category": "Tools"
+  },
+  {
+   "name": "Bitbucket",
+   "category": "Tools"
+  },
+  {
+   "name": "Jira",
+   "category": "Tools"
+  },
+  {
+   "name": "Confluence",
+   "category": "Tools"
+  },
+  {
+   "name": "Figma",
+   "category": "Design"
+  },
+  {
+   "name": "Sketch",
+   "category": "Design",
+   "strict": true
+  },
+  {
+   "name": "Adobe XD",
+   "category": "Design",
+   "aliases": [
+    "xd"
+   ]
+  },
+  {
+   "name": "Photoshop",
+   "category": "Design"
+  },
+  {
+   "name": "Illustrator",
+   "category": "Design"
+  },
+  {
+   "name": "UX design",
+   "category": "Design",
+   "aliases": [],
+   "strictAliases": [
+    "UX"
+   ]
+  },
+  {
+   "name": "UI design",
+   "category": "Design",
+   "aliases": [],
+   "strictAliases": [
+    "UI"
+   ]
+  },
+  {
+   "name": "Design systems",
+   "category": "Design",
+   "aliases": [
+    "design system"
+   ]
+  },
+  {
+   "name": "Prototyping",
+   "category": "Design"
+  },
+  {
+   "name": "User research",
+   "category": "Design"
+  },
+  {
+   "name": "React Native",
+   "category": "Mobile",
+   "aliases": [
+    "react-native"
+   ]
+  },
+  {
+   "name": "Flutter",
+   "category": "Mobile"
+  },
+  {
+   "name": "SwiftUI",
+   "category": "Mobile"
+  },
+  {
+   "name": "iOS",
+   "category": "Mobile"
+  },
+  {
+   "name": "Android",
+   "category": "Mobile"
+  },
+  {
+   "name": "Expo",
+   "category": "Mobile",
+   "strict": true
+  },
+  {
+   "name": "Pandas",
+   "category": "Data & AI"
+  },
+  {
+   "name": "NumPy",
+   "category": "Data & AI"
+  },
+  {
+   "name": "scikit-learn",
+   "category": "Data & AI",
+   "aliases": [
+    "sklearn"
+   ]
+  },
+  {
+   "name": "TensorFlow",
+   "category": "Data & AI"
+  },
+  {
+   "name": "PyTorch",
+   "category": "Data & AI"
+  },
+  {
+   "name": "Machine learning",
+   "category": "Data & AI",
+   "aliases": [],
+   "strictAliases": [
+    "ML"
+   ]
+  },
+  {
+   "name": "Deep learning",
+   "category": "Data & AI"
+  },
+  {
+   "name": "LLMs",
+   "category": "Data & AI",
+   "aliases": [
+    "llm",
+    "large language models"
+   ]
+  },
+  {
+   "name": "Prompt engineering",
+   "category": "Data & AI"
+  },
+  {
+   "name": "RAG",
+   "category": "Data & AI",
+   "aliases": [
+    "retrieval-augmented generation"
+   ]
+  },
+  {
+   "name": "OpenAI API",
+   "category": "Data & AI",
+   "aliases": [
+    "openai"
+   ]
+  },
+  {
+   "name": "Claude API",
+   "category": "Data & AI",
+   "aliases": [
+    "anthropic api"
+   ]
+  },
+  {
+   "name": "LangChain",
+   "category": "Data & AI"
+  },
+  {
+   "name": "Spark",
+   "category": "Data & AI",
+   "aliases": [
+    "Apache Spark",
+    "PySpark"
+   ],
+   "strict": true
+  },
+  {
+   "name": "Airflow",
+   "category": "Data & AI",
+   "aliases": [
+    "apache airflow"
+   ]
+  },
+  {
+   "name": "dbt",
+   "category": "Data & AI",
+   "strict": true
+  },
+  {
+   "name": "Tableau",
+   "category": "Data & AI"
+  },
+  {
+   "name": "Power BI",
+   "category": "Data & AI",
+   "aliases": [
+    "powerbi"
+   ]
+  },
+  {
+   "name": "Data analysis",
+   "category": "Data & AI"
+  },
+  {
+   "name": "ETL",
+   "category": "Data & AI"
+  },
+  {
+   "name": "Agile",
+   "category": "Methods"
+  },
+  {
+   "name": "Scrum",
+   "category": "Methods"
+  },
+  {
+   "name": "Kanban",
+   "category": "Methods"
+  },
+  {
+   "name": "Code review",
+   "category": "Methods",
+   "aliases": [
+    "code reviews"
+   ]
+  },
+  {
+   "name": "Mentoring",
+   "category": "Methods",
+   "aliases": [
+    "mentorship"
+   ]
+  },
+  {
+   "name": "Technical leadership",
+   "category": "Methods",
+   "aliases": [
+    "tech lead"
+   ]
+  },
+  {
+   "name": "System design",
+   "category": "Methods"
+  },
+  {
+   "name": "Performance optimization",
+   "category": "Methods",
+   "aliases": [
+    "performance optimisation",
+    "web performance"
+   ]
+  },
+  {
+   "name": "SEO",
+   "category": "Methods"
+  },
+  {
+   "name": "Security",
+   "category": "Methods",
+   "aliases": [
+    "application security",
+    "appsec"
+   ]
+  },
+  {
+   "name": "Communication",
+   "category": "Soft skills"
+  },
+  {
+   "name": "Teamwork",
+   "category": "Soft skills",
+   "aliases": [
+    "collaboration"
+   ]
+  },
+  {
+   "name": "Problem solving",
+   "category": "Soft skills",
+   "aliases": [
+    "problem-solving"
+   ]
+  },
+  {
+   "name": "Leadership",
+   "category": "Soft skills"
+  },
+  {
+   "name": "Stakeholder management",
+   "category": "Soft skills"
+  }
+ ]
+}

@@ -24,6 +24,7 @@
   <div class="tb-group">
     <label class="field-inline">Theme <select id="themes"></select></label>
     <label class="field-inline">Font <select id="font"></select></label>
+    <button id="styleBtn" title="Tweak the look on top of the theme">Style</button>
   </div>
   <span class="spacer"></span>
   <button id="importBtn" class="ghost">Import</button>
@@ -99,6 +100,18 @@
     <button id="folderChange" class="primary">Change folder…</button>
   </div>
 </dialog>
+
+<div class="popover" id="stylePanel" hidden>
+  <div class="pop-head"><strong>Style</strong><span class="muted" id="styleScope"></span><span class="spacer"></span><button class="icon" id="styleClose" aria-label="Close">✕</button></div>
+  <p class="muted pop-note">Tweaks on top of the theme. “Theme” keeps what the theme does.</p>
+  <div id="styleOptions"></div>
+  <div class="pop-foot">
+    <button class="ghost" id="styleReset">Reset tweaks</button>
+    <span class="spacer"></span>
+    <button class="ghost" id="themeDelete" hidden>Delete theme</button>
+    <button id="themeSave">Save as theme…</button>
+  </div>
+</div>
 
 <div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastAction" class="ghost"></button><button id="toastClose" class="icon" aria-label="Close">✕</button></div>
 
