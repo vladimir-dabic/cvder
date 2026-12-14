@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { toolDefs, runTool } from "./tools.js";
 
-const BASE = process.env.CVDER_URL || `http://localhost:${process.env.PORT || 4747}`;
+const BASE = process.env.CVDER_URL || `http://localhost:${process.env.CVDER_PORT || 4747}`;
 
 // Only for the terminal session: answer a message from the in-app chat.
 const chatReply = {

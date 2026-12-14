@@ -15,7 +15,7 @@ import * as W from "./workspace.js";
 import { exportPdf } from "./exporter.js";
 import { chooseFolder, reveal } from "./finder.js";
 
-const PORT = Number(process.env.PORT || 4747);
+const PORT = Number(process.env.CVDER_PORT || 4747);
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 

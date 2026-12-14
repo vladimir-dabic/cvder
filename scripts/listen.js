@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Waits for messages from the cvder in-app chat and prints them, one block per message.
 //   --stream  keep running (for the Monitor tool); without it, exit after the first batch.
-const BASE = process.env.CVDER_URL || `http://localhost:${process.env.PORT || 4747}`;
+const BASE = process.env.CVDER_URL || `http://localhost:${process.env.CVDER_PORT || 4747}`;
 const stream = process.argv.includes("--stream");
 let warned = false;
 
