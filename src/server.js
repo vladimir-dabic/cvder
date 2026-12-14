@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "./store.js";
-import { runTool, toolDefs } from "./tools.js";
+import { runTool, toolDefs, documents } from "./tools.js";
 import { renderCv } from "./render.js";
 import * as chat from "./chatbus.js";
 import { openTerminal } from "./terminal.js";
@@ -13,6 +13,7 @@ import * as G from "./guides.js";
 import * as T from "./terms.js";
 import * as W from "./workspace.js";
 import { exportPdf } from "./exporter.js";
+import { compareNow, listExports } from "./compare.js";
 import { chooseFolder, reveal } from "./finder.js";
 
 const PORT = Number(process.env.CVDER_PORT || 4747);
@@ -63,6 +64,13 @@ const server = http.createServer(async (req, res) => {
       const wait = Math.min(Number(url.searchParams.get("wait") || 25), 55) * 1000;
       return send(res, 200, { messages: await chat.next(wait, ac.signal) });
     }
+    // --- compare + exports log ---
+    if (req.method === "GET" && url.pathname === "/api/compare") {
+      const { label, changes, count } = compareNow(url.searchParams.get("compare"), url.searchParams.get("variant") || undefined);
+      return send(res, 200, { label, changes, count });
+    }
+    if (req.method === "GET" && url.pathname === "/api/exports") return send(res, 200, listExports());
+    if (req.method === "GET" && url.pathname === "/api/documents") return send(res, 200, documents());
     // --- terms (autocomplete) + job match ---
     if (req.method === "GET" && url.pathname === "/api/terms") return send(res, 200, T.terms());
     if (req.method === "GET" && url.pathname === "/api/match") {
@@ -113,10 +121,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/render") {
       const cv = S.load();
       const variant = url.searchParams.get("variant") || undefined;
-      const resolved = S.resolve(cv, variant);
+      const compare = url.searchParams.get("compare");
+      const diff = compare ? compareNow(compare, variant) : null;
+      const resolved = diff ? diff.annotated : S.resolve(cv, variant);
       const theme = url.searchParams.get("theme");
       if (theme && S.THEMES.includes(theme)) resolved.theme = theme;
-      return send(res, 200, renderCv(resolved, { paged: url.searchParams.get("paged") === "0" ? false : "url" }), TYPES[".html"]);
+      return send(res, 200, renderCv(resolved, { paged: url.searchParams.get("paged") === "0" ? false : "url", diff: !!diff }), TYPES[".html"]);
     }
     if (req.method === "GET" && url.pathname === "/vendor/paged.polyfill.min.js") {
       const f = path.join(publicDir, "..", "node_modules", "pagedjs", "dist", "paged.polyfill.min.js");

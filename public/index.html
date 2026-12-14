@@ -17,9 +17,10 @@
 <header class="topbar">
   <strong class="logo">cvder</strong>
   <div class="tb-group">
-    <label class="field-inline">CV <select id="variant"></select></label>
-    <button id="newVariant" title="New CV version for a specific job ad">+ For a job</button>
-    <button id="editVariant" hidden>Job ad</button>
+    <div class="doc-title" title="The document you are editing, and the PDF it exports to">
+      <span class="doc-name" id="docName">Master CV</span>
+      <span class="doc-file" id="docFile"></span>
+    </div>
   </div>
   <div class="tb-group">
     <label class="field-inline">Theme <select id="themes"></select></label>
@@ -39,7 +40,17 @@
 <div class="layout">
   <aside class="editor" id="editor"></aside>
   <section class="preview-wrap">
-    <div class="hint" id="previewHint">Click a block in the preview to make it the AI chat topic.</div>
+    <div class="preview-bar">
+      <span class="hint" id="previewHint">Click a block in the preview to make it the AI chat topic.</span>
+      <label class="field-inline compare-pick">Compare <select id="compare"><option value="">— nothing —</option></select></label>
+    </div>
+    <div class="changes" id="changesPanel" hidden>
+      <div class="changes-head"><strong id="changesTitle"></strong><span class="spacer"></span>
+        <button class="icon" id="changesClose" aria-label="Stop comparing">✕</button></div>
+      <ul id="changesList"></ul>
+      <div class="changes-foot"><span class="legend"><ins>added</ins> <del>removed</del></span><span class="spacer"></span>
+        <button class="ghost" id="changesPdf" title="Save a PDF with the change marks (for you, not for sending)">PDF with marks</button></div>
+    </div>
     <iframe id="preview" title="CV preview"></iframe>
   </section>
   <aside class="chat" id="chat">
@@ -66,6 +77,7 @@
   <form method="dialog" id="variantForm">
     <h3 id="variantDialogTitle">New version for a job ad</h3>
     <label>Name <input name="name" required placeholder="e.g. Company X – Frontend"></label>
+    <label>PDF file name <input name="fileName" placeholder="e.g. Vladimir_Dabic_CV_Acme (optional)"></label>
     <label>Job ad (paste the text) <textarea name="jobAd" rows="10"></textarea></label>
     <div class="row">
       <button value="cancel" formnovalidate class="ghost">Cancel</button>
@@ -78,7 +90,9 @@
 
 <dialog id="historyDialog">
   <h3>History</h3>
+  <p class="muted" id="historyScope"></p>
   <p class="muted">Every change is saved. “Restore” takes the CV back to the state before that change (and that can be undone too).</p>
+  <label class="check"><input type="checkbox" id="historyAll"> Show changes of all documents</label>
   <ul id="historyList" class="history"></ul>
   <form method="dialog"><button class="ghost">Close</button></form>
 </dialog>
@@ -93,6 +107,8 @@
     <li><code>guides/</code> – your AI guides</li>
     <li><code>exports/</code> – PDFs from “Export PDF”</li>
   </ul>
+  <h4 class="sub">Exported PDFs</h4>
+  <ul class="history" id="exportsList"></ul>
   <div class="row">
     <button id="folderReveal" class="ghost">Show in Finder</button>
     <span class="spacer"></span>

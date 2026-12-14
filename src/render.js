@@ -3,30 +3,37 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FONTS, baseTheme, cleanOptions } from "./store.js";
+import { TRUSTED } from "./diff.js";
 
 const themesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "themes");
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Text value: a string (escaped) or {__html} produced by the diff engine (built from escaped text).
+const t = (v) => (v && typeof v === "object" ? (TRUSTED.has(v) ? v.__html : "") : esc(v));
+const has = (v) => (v && typeof v === "object" ? TRUSTED.has(v) && !!v.__html : !!v);
+const diffCls = (x) => (x?._diff ? ` diff-${x._diff}` : "");
+
 function dates(i) {
-  if (!i.from && !i.to) return "";
-  return `<span class="dates">${esc(i.from)}${i.from && i.to ? " – " : ""}${esc(i.to)}</span>`;
+  if (!has(i.from) && !has(i.to)) return "";
+  return `<span class="dates">${t(i.from)}${has(i.from) && has(i.to) ? " – " : ""}${t(i.to)}</span>`;
 }
 
 function item(i, type) {
+  const cls = diffCls(i);
   if (type === "skills") {
-    return `<div class="item skill" data-id="${esc(i.id)}"><span class="skill-name">${esc(i.title)}</span><span class="skill-text">${esc(i.text)}</span></div>`;
+    return `<div class="item skill${cls}" data-id="${esc(i.id)}"><span class="skill-name">${t(i.title)}</span><span class="skill-text">${t(i.text)}</span></div>`;
   }
   if (type === "text") {
-    return `<div class="item text" data-id="${esc(i.id)}">${i.title ? `<h3>${esc(i.title)}</h3>` : ""}<p>${esc(i.text)}</p></div>`;
+    return `<div class="item text${cls}" data-id="${esc(i.id)}">${has(i.title) ? `<h3>${t(i.title)}</h3>` : ""}<p>${t(i.text)}</p></div>`;
   }
-  const bullets = (i.bullets || []).filter(Boolean);
-  return `<div class="item" data-id="${esc(i.id)}">
-  <div class="item-head"><h3>${esc(i.title)}</h3>${dates(i)}</div>
-  <div class="item-sub">${[i.org, i.location].filter(Boolean).map(esc).join(" · ")}</div>
-  ${i.text ? `<p>${esc(i.text)}</p>` : ""}
-  ${bullets.length ? `<ul>${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}
+  const bullets = (i.bullets || []).filter(has);
+  return `<div class="item${cls}" data-id="${esc(i.id)}">
+  <div class="item-head"><h3>${t(i.title)}</h3>${dates(i)}</div>
+  <div class="item-sub">${[i.org, i.location].filter(has).map(t).join(" · ")}</div>
+  ${has(i.text) ? `<p>${t(i.text)}</p>` : ""}
+  ${bullets.length ? `<ul>${bullets.map((b) => `<li>${t(b)}</li>`).join("")}</ul>` : ""}
 </div>`;
 }
 
@@ -48,7 +55,7 @@ const PAGED_FILE = path.join(themesDir, "..", "node_modules", "pagedjs", "dist",
  * paged: lay it out in real A4 pages with Paged.js (preview and PDF): "url" loads the script from the
  * app server, "inline" embeds it (for files opened from disk, e.g. PDF export).
  */
-export function renderCv(cv, { paged = false } = {}) {
+export function renderCv(cv, { paged = false, diff = false } = {}) {
   const theme = baseTheme(cv.theme);
   const opts = cleanOptions(cv.options);
   let themeCss = fs.readFileSync(path.join(themesDir, theme + ".css"), "utf8");
@@ -62,35 +69,36 @@ export function renderCv(cv, { paged = false } = {}) {
     themeCss +
     font.css +
     fs.readFileSync(path.join(themesDir, "options.css"), "utf8") +
-    (opts.accent ? `\n:root, body { --accent: ${opts.accent}; }` : "");
+    (opts.accent ? `\n:root, body { --accent: ${opts.accent}; }` : "") +
+    (diff ? fs.readFileSync(path.join(themesDir, "diff.css"), "utf8") : "");
   const dataAttrs = Object.entries(opts)
     .filter(([k]) => k !== "accent")
     .map(([k, v]) => ` data-${k}="${esc(v)}"`)
     .join("");
   const p = cv.profile || {};
-  const contact = [p.email, p.phone, p.location, ...(p.links || [])].filter(Boolean);
-  const section = (s) => `<section class="sec sec-${esc(s.type)}" data-id="${esc(s.id)}"><h2>${esc(s.title)}</h2>
+  const contact = [p.email, p.phone, p.location, ...(p.links || [])].filter(has);
+  const section = (s) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2>${t(s.title)}</h2>
 ${s.items.map((it) => item(it, s.type)).join("\n")}
 </section>`;
   const header = `<header data-id="profile">
-  <h1>${esc(p.name)}</h1>
-  ${p.title ? `<div class="headline">${esc(p.title)}</div>` : ""}
-  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
-  ${p.summary ? `<p class="summary">${esc(p.summary)}</p>` : ""}
+  <h1>${t(p.name)}</h1>
+  ${has(p.title) ? `<div class="headline">${t(p.title)}</div>` : ""}
+  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${t(c)}</span>`).join("")}</div>` : ""}
+  ${has(p.summary) ? `<p class="summary">${t(p.summary)}</p>` : ""}
 </header>`;
   const secs = cv.sections || [];
   // In two-column themes the side column holds name, contact and skills; the summary opens the main column.
   const sideHeader = `<header data-id="profile">
-  <h1>${esc(p.name)}</h1>
-  ${p.title ? `<div class="headline">${esc(p.title)}</div>` : ""}
-  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
+  <h1>${t(p.name)}</h1>
+  ${has(p.title) ? `<div class="headline">${t(p.title)}</div>` : ""}
+  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${t(c)}</span>`).join("")}</div>` : ""}
 </header>`;
   const body = TWO_COLUMN.has(theme)
     ? `<div class="col-side">${sideHeader}
 ${secs.filter((s) => SIDE_TYPES.has(s.type)).map(section).join("\n")}
 </div>
 <div class="col-main">
-${p.summary ? `<p class="summary main-summary" data-id="profile">${esc(p.summary)}</p>` : ""}
+${has(p.summary) ? `<p class="summary main-summary" data-id="profile">${t(p.summary)}</p>` : ""}
 ${secs.filter((s) => !SIDE_TYPES.has(s.type)).map(section).join("\n")}
 </div>`
     : `${header}\n${secs.map(section).join("\n")}`;
@@ -113,7 +121,7 @@ ${secs.filter((s) => !SIDE_TYPES.has(s.type)).map(section).join("\n")}
 ${script}`;
   }
   return `<!DOCTYPE html>
-<html lang="en"${paged ? ' class="paged"' : ""}><head><meta charset="utf-8"><title>${esc(p.name || "CV")}</title>
+<html lang="en"${paged ? ' class="paged"' : ""}><head><meta charset="utf-8"><title>${esc(typeof p.name === "string" ? p.name : "CV")}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${font.link}
 <style>${css}</style>

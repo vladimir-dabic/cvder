@@ -111,3 +111,62 @@ test("terms: extract, normalize, match_job", async () => {
   runTool("add_term", { name: "Zod", aliases: ["zod.js"], category: "Frontend" });
   assert.equal(T.normalize("zod.js"), "Zod");
 });
+
+test("diff: blocks, words, ghosts; compare sources; render marks", async () => {
+  const { diffCv, wordDiff, TRUSTED } = await import("../src/diff.js");
+  const { renderCv } = await import("../src/render.js");
+  const { runTool } = await import("../src/tools.js");
+  const S = await import("../src/store.js");
+  assert.deepEqual(wordDiff("a b", "a c b").filter(([o]) => o !== "="), [["+", "c "]]);
+
+  const base = {
+    profile: { name: "Ana", title: "Dev", summary: "Builds apps." },
+    sections: [
+      { id: "s1", type: "experience", title: "Work", items: [
+        { id: "i1", title: "Dev", org: "X", bullets: ["Built a dashboard.", "Old bullet."] },
+        { id: "i2", title: "Intern", org: "Y", bullets: [] },
+      ] },
+    ],
+  };
+  const cur = structuredClone(base);
+  cur.profile.title = "Senior Dev";
+  cur.sections[0].items[0].bullets = ["Built a trading dashboard.", "New bullet."];
+  cur.sections[0].items.splice(1, 1); // i2 removed
+  cur.sections[0].items.push({ id: "i3", title: "Lead", org: "Z", bullets: [] });
+  cur.sections.push({ id: "s2", type: "skills", title: "Skills", items: [] });
+  const d = diffCv(base, cur);
+  const kinds = d.changes.map((c) => `${c.kind}:${c.id}`);
+  for (const k of ["changed:profile", "changed:i1", "removed:i2", "added:i3", "added:s2"]) assert.ok(kinds.includes(k), k);
+  assert.ok(TRUSTED.has(d.annotated.profile.title));
+  const html = renderCv(d.annotated, { diff: true });
+  assert.match(html, /<ins>trading <\/ins>/);
+  assert.match(html, /diff-removed/);
+  // untrusted look-alike objects never render as HTML
+  const evil = renderCv({ ...cur, profile: { ...cur.profile, name: { __html: "<script>x</script>" } } });
+  assert.doesNotMatch(evil, /<script>x<\/script>/);
+
+  // compare with a History point
+  runTool("update_profile", { fields: { title: "Before compare" } });
+  runTool("update_profile", { fields: { title: "After compare" } });
+  const v = runTool("list_versions")[0];
+  const c = runTool("compare_cv", { compare: "v:" + v.id });
+  assert.ok(c.changes.some((x) => x.id === "profile"));
+  assert.ok(Array.isArray(runTool("list_exports")));
+  void S;
+});
+
+test("documents, file names, history scope", async () => {
+  const { runTool, documents } = await import("../src/tools.js");
+  const { id } = runTool("create_variant", { name: "Acme", fileName: "Ana_CV_Acme" });
+  runTool("update_profile", { fields: { title: "For Acme" }, variant: id });
+  runTool("update_profile", { fields: { title: "Master title" } });
+  const vs = runTool("list_versions");
+  assert.equal(vs.find((v) => v.message === `Profile: title (variant ${id})`).scope, id);
+  assert.equal(vs.find((v) => v.message === "Profile: title").scope, "master");
+  assert.ok(vs.some((v) => v.message.startsWith("Create variant") && v.scope === id));
+  const d = documents().find((x) => x.id === id);
+  assert.equal(d.fileName, "Ana_CV_Acme");
+  assert.ok(d.changed);
+  runTool("set_file_name", { fileName: "Ana_CV" });
+  assert.equal(documents()[0].fileName, "Ana_CV");
+});

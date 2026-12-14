@@ -3,6 +3,7 @@ import * as S from "./store.js";
 import * as G from "./guides.js";
 import { exportPdf } from "./exporter.js";
 import * as T from "./terms.js";
+import { compareNow, listExports } from "./compare.js";
 
 const str = { type: "string" };
 const itemFields = {
@@ -305,33 +306,40 @@ export const tools = [
       "Create a job-specific variant of the CV. It starts as the full master CV; then tailor it with set_hidden and update_item/update_profile with this variant id. Paste the job ad into jobAd.",
     input_schema: {
       type: "object",
-      properties: { name: { type: "string", description: "e.g. company + role" }, jobAd: str, copyFrom: { type: "string", description: "Optional variant id to copy." } },
+      properties: {
+        name: { type: "string", description: "e.g. company + role" },
+        jobAd: str,
+        copyFrom: { type: "string", description: "Optional variant id to copy (duplicate)." },
+        fileName: { type: "string", description: "PDF file name without .pdf, e.g. Name_CV_Company" },
+      },
       required: ["name"],
       additionalProperties: false,
     },
-    run: ({ name, jobAd, copyFrom }) =>
+    run: ({ name, jobAd, copyFrom, fileName }) =>
       S.mutate(`Create variant "${name}"`, (cv) => {
         cv.variants ||= [];
         const src = copyFrom ? structuredClone(S.findVariant(cv, copyFrom)) : { hidden: [], overrides: {} };
-        const v = { ...src, id: S.newId("v"), name, jobAd: jobAd ?? src.jobAd ?? "" };
+        const v = { ...src, id: S.newId("v"), name, jobAd: jobAd ?? src.jobAd ?? "", fileName: fileName ?? "" };
+        S.scope.current = v.id;
         cv.variants.push(v);
         return { id: v.id };
       }),
   },
   {
     name: "update_variant",
-    description: "Rename a variant or change its stored job ad.",
+    description: "Rename a variant, change its stored job ad, or its PDF file name.",
     input_schema: {
       type: "object",
-      properties: { variant: str, name: str, jobAd: str },
+      properties: { variant: str, name: str, jobAd: str, fileName: { type: "string", description: "PDF file name without .pdf" } },
       required: ["variant"],
       additionalProperties: false,
     },
-    run: ({ variant, name, jobAd }) =>
-      S.mutate(`Edit variant ${variant}`, (cv) => {
+    run: ({ variant, name, jobAd, fileName }) =>
+      S.mutate(`Edit version ${variant}`, (cv) => {
         const v = S.findVariant(cv, variant);
         if (name !== undefined) v.name = name;
         if (jobAd !== undefined) v.jobAd = jobAd;
+        if (fileName !== undefined) v.fileName = fileName;
         return { ok: true };
       }),
   },
@@ -472,6 +480,38 @@ export const tools = [
     run: (input) => T.addTerm(input),
   },
   {
+    name: "compare_cv",
+    description:
+      "What changed in the CV (or a variant) compared with: 'master' (the variant vs the master CV), 'v:<historyId>' (a point in History, see list_versions) or 'x:<exportId>' (an exported PDF, see list_exports). Returns the list of changed blocks.",
+    input_schema: { type: "object", properties: { compare: str, variant: variantArg }, required: ["compare"], additionalProperties: false },
+    run: ({ compare, variant }) => {
+      const { label, count, changes } = compareNow(compare, variant);
+      return { label, count, changes };
+    },
+  },
+  {
+    name: "list_exports",
+    description: "The PDFs exported so far (newest first): file name, which version, date, pages, and the id to compare with (compare_cv 'x:<id>').",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    run: () => listExports(),
+  },
+  {
+    name: "set_file_name",
+    description: "Set the PDF file name (without .pdf) for the master CV or a variant. Empty = the default '<date> <name> – <version>'.",
+    input_schema: { type: "object", properties: { fileName: str, variant: variantArg }, required: ["fileName"], additionalProperties: false },
+    run: ({ fileName, variant }) =>
+      S.mutate(`File name "${fileName}"`, (cv) => {
+        (variant ? S.findVariant(cv, variant) : cv).fileName = fileName.trim();
+        return { ok: true };
+      }),
+  },
+  {
+    name: "list_documents",
+    description: "The documents: the master CV and every job version, with their PDF file names, when each was last changed and last exported.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    run: () => documents(),
+  },
+  {
     name: "list_versions",
     description: "List saved versions, newest first. Each is the state just before the change named in its message.",
     input_schema: { type: "object", properties: { limit: { type: "integer" } }, additionalProperties: false },
@@ -488,6 +528,26 @@ export const tools = [
   },
 ];
 
+/** Master + variants as "documents", with file names and last-changed / last-exported times. */
+export function documents() {
+  const cv = S.load();
+  const versions = S.listVersions(300);
+  const exports = listExports();
+  const lastChange = (id) => versions.find((v) => v.scope === id)?.at || null;
+  const lastExport = (id) => exports.find((x) => (x.variant || "master") === id) || null;
+  const doc = (id, name, fileName, extra = {}) => ({ id, name, fileName: fileName || "", defaultFileName: defaultFileName(cv, id === "master" ? null : id), changed: lastChange(id), exported: lastExport(id), ...extra });
+  return [
+    doc("master", "Master CV", cv.fileName, { master: true }),
+    ...(cv.variants || []).map((v) => doc(v.id, v.name, v.fileName, { jobAd: !!v.jobAd, overrides: Object.keys(v.overrides || {}).length, hidden: (v.hidden || []).length })),
+  ];
+}
+
+export function defaultFileName(cv, variant) {
+  const name = S.resolve(cv, variant).profile.name || "CV";
+  const label = variant ? S.findVariant(cv, variant).name : "Master";
+  return `${new Date().toISOString().slice(0, 10)} ${name} – ${label}`;
+}
+
 const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
 
 /** Run a tool by name. Throws on unknown tool or bad input. */
@@ -497,6 +557,8 @@ export function runTool(name, input = {}) {
   for (const k of t.input_schema.required || []) {
     if (input[k] === undefined) throw new Error(`Missing "${k}" for ${name}`);
   }
+  // History records which document a change is for (create_variant sets its new id itself).
+  S.scope.current = input.variant || "master";
   return t.run(input);
 }
 

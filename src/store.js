@@ -94,12 +94,17 @@ export function revision() {
   }
 }
 
+// Which document a change belongs to ("master", a variant id, or "all"), recorded with each history entry.
+export const scope = { current: null };
+let seq = 0;
+
 function save(cv, message) {
   const HISTORY_DIR = historyDir(), CV_FILE = cvFile();
   fs.mkdirSync(HISTORY_DIR, { recursive: true });
-  const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
+  // Sortable id: time, then a per-process counter (keeps order within one millisecond), then randomness.
+  const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + String(seq++ % 10000).padStart(4, "0") + Math.random().toString(36).slice(2, 6);
   // Snapshot the state *before* the change, labelled with the change about to be made.
-  fs.writeFileSync(path.join(HISTORY_DIR, id + ".json"), JSON.stringify({ message, cv: load() }));
+  fs.writeFileSync(path.join(HISTORY_DIR, id + ".json"), JSON.stringify({ message, scope: scope.current || "all", at: Date.now(), cv: load() }));
   const tmp = CV_FILE + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(cv, null, 2));
   fs.renameSync(tmp, CV_FILE);
@@ -176,8 +181,8 @@ export function listVersions(limit = 50) {
     .reverse()
     .slice(0, limit)
     .map((f) => {
-      const { message } = JSON.parse(fs.readFileSync(path.join(HISTORY_DIR, f), "utf8"));
-      return { id: f.replace(/\.json$/, ""), message };
+      const { message, scope: sc, at } = JSON.parse(fs.readFileSync(path.join(HISTORY_DIR, f), "utf8"));
+      return { id: f.replace(/\.json$/, ""), message, scope: sc || "all", at: at || null };
     });
 }
 
@@ -190,6 +195,7 @@ export function readVersion(id) {
 
 export function restore(id) {
   const { cv } = readVersion(id);
+  scope.current = "all";
   save(cv, `Restore version ${id}`);
   return cv;
 }

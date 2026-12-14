@@ -75,11 +75,10 @@ function setVariant(id) {
 }
 
 function renderTopbar() {
-  const sel = $("#variant");
-  sel.innerHTML = `<option value="">Master CV (everything)</option>` +
-    (state.cv.variants || []).map((v) => `<option value="${esc(v.id)}">For job: ${esc(v.name)}</option>`).join("");
-  sel.value = state.variant;
-  $("#editVariant").hidden = !state.variant;
+  const v = variantObj();
+  $("#docName").textContent = v ? v.name : "Master CV";
+  const fileName = (v ? v.fileName : state.cv.fileName) || "";
+  $("#docFile").textContent = "→ " + (fileName ? fileName + ".pdf" : "default name (date, name, version).pdf");
   const theme = resolved().theme;
   $("#themes").innerHTML = `<optgroup label="Built-in">${state.themes.map((t) => `<option value="${t}">${t}</option>`).join("")}</optgroup>` +
     (state.customThemes.length ? `<optgroup label="Yours">${state.customThemes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>` : "");
@@ -92,7 +91,7 @@ function renderTopbar() {
   $("#chatScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
 }
 
-$("#variant").onchange = (e) => { setVariant(e.target.value); refresh(); };
+
 $("#themes").onchange = (e) => act("set_theme", { theme: e.target.value, variant: state.variant || undefined }, { editor: false });
 $("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: state.variant || undefined }, { editor: false });
 
@@ -326,7 +325,8 @@ function renderEditor() {
     ${v ? "" : `<button class="add" data-act="add-item" data-id="${s.id}">+ Add</button>`}
   </div>`).join("");
   const addSection = v ? "" : `<div class="card row"><select id="newSectionType">${state.sectionTypes.map((t) => `<option value="${t}">${TYPE_LABEL[t] || t}</option>`).join("")}</select><button data-act="add-section">+ Section</button></div>`;
-  $("#editor").innerHTML = welcomeCard() + note + profile + sections + addSection;
+  $("#editor").innerHTML = welcomeCard() + `<div class="card docs" id="docs"></div>` + note + profile + sections + addSection;
+  renderDocs();
   if (v) renderMatch();
 }
 
@@ -365,6 +365,9 @@ $("#editor").addEventListener("click", async (e) => {
     case "toggle-hide": return act("set_hidden", { variant, ids: [id], hidden: !(variantObj().hidden || []).includes(id) });
     case "reset": return act("reset_override", { variant, id });
     case "tailor": return tailor();
+    case "doc-new": return openVariantDialog();
+    case "doc-dup": return duplicateDoc();
+    case "doc-ad": case "doc-rename": return openVariantDialog(variantObj());
     case "ws-default": return chooseWorkspace({ useDefault: true });
     case "ws-choose": return chooseWorkspace();
     case "del-variant":
@@ -441,8 +444,11 @@ function reloadPreview() {
       if (el) setFocus(el.dataset.id);
     });
   };
-  const q = state.variant ? `?variant=${encodeURIComponent(state.variant)}` : "";
-  preview.src = "/render" + q;
+  const qs = new URLSearchParams();
+  if (state.variant) qs.set("variant", state.variant);
+  if (state.compare) qs.set("compare", state.compare);
+  preview.src = "/render" + (qs.size ? "?" + qs : "");
+  if (state.compare) renderChanges();
 }
 // Scale the A4 pages down to fit the preview column (screen only; print is untouched).
 // Applied after Paged.js has laid out the pages, so zoom never affects where pages break.
@@ -471,15 +477,16 @@ window.addEventListener("message", (e) => {
   markPreviewFocus();
 });
 
-$("#pdfBtn").onclick = async () => {
+$("#pdfBtn").onclick = () => exportPdf({});
+async function exportPdf({ compare } = {}) {
   const btn = $("#pdfBtn");
   btn.disabled = true;
   btn.textContent = "Exporting…";
   try {
-    const r = await fetch("/api/export", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ variant: state.variant || undefined }) });
+    const r = await fetch("/api/export", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ variant: state.variant || undefined, compare: compare || undefined }) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
-    showToast(`Saved ${data.name}`, "Show in Finder", () => reveal(data.file));
+    showToast(`Saved ${data.name}${data.pages ? ` (${data.pages} page${data.pages === 1 ? "" : "s"})` : ""}`, "Show in Finder", () => reveal(data.file));
   } catch (e) {
     showToast(e.message + " Opening the print dialog instead.");
     preview.contentWindow.print();
@@ -668,17 +675,17 @@ function openVariantDialog(v) {
   $("#variantDialogTitle").textContent = v ? "Job version" : "New version for a job ad";
   vForm.name.value = v?.name || "";
   vForm.jobAd.value = v?.jobAd || "";
+  vForm.fileName.value = v?.fileName || "";
   vDialog.showModal();
 }
-$("#newVariant").onclick = () => openVariantDialog();
-$("#editVariant").onclick = () => openVariantDialog(variantObj());
+
 vDialog.addEventListener("close", async () => {
   const how = vDialog.returnValue;
   if (how !== "save" && how !== "tailor") return;
-  const name = vForm.name.value.trim() || "New version", jobAd = vForm.jobAd.value;
+  const name = vForm.name.value.trim() || "New version", jobAd = vForm.jobAd.value, fileName = vForm.fileName.value.trim().replace(/\.pdf$/i, "");
   try {
-    if (editingVariant) await api("update_variant", { variant: editingVariant.id, name, jobAd });
-    else setVariant((await api("create_variant", { name, jobAd })).id);
+    if (editingVariant) await api("update_variant", { variant: editingVariant.id, name, jobAd, fileName });
+    else setVariant((await api("create_variant", { name, jobAd, fileName })).id);
     await refresh();
     if (how === "tailor") tailor();
   } catch (e) { toast(e.message); }
@@ -797,7 +804,19 @@ async function chooseWorkspace(body) {
   await pollChat();
   showToast(data.copied ? `Moved your data to ${data.dir} (the old copy stays in the app's data/ folder)` : `Using ${data.dir}`, "Show in Finder", () => reveal());
 }
-$("#folderBtn").onclick = async () => { await loadWorkspace(); $("#folderDialog").showModal(); };
+$("#folderBtn").onclick = async () => {
+  await loadWorkspace();
+  const list = await (await fetch("/api/exports")).json();
+  $("#exportsList").innerHTML = list.length
+    ? list.map((x) => `<li><time>${new Date(x.date).toLocaleDateString("en-GB")}</time><span>${esc(x.name)}${x.pages ? ` <span class="muted">· ${x.pages}p</span>` : ""}</span>
+        <button class="ghost" data-reveal="${esc(x.file)}">Show</button><button data-compare="x:${esc(x.id)}" title="What changed since this PDF">Compare with now</button></li>`).join("")
+    : `<li class="muted">No exports yet. “Export PDF” saves them here and remembers the CV as it was.</li>`;
+  $("#folderDialog").showModal();
+};
+$("#exportsList").onclick = (e) => {
+  if (e.target.dataset.reveal) return reveal(e.target.dataset.reveal);
+  if (e.target.dataset.compare) { $("#folderDialog").close(); setCompare(e.target.dataset.compare); }
+};
 $("#folderReveal").onclick = () => reveal();
 $("#folderChange").onclick = async () => { $("#folderDialog").close(); await chooseWorkspace(); };
 
@@ -809,20 +828,143 @@ function welcomeCard() {
     <button data-act="ws-choose">Choose folder…</button></div></div>`;
 }
 
+// ---------- documents (master + job versions) ----------
+const ago = (t) => {
+  if (!t) return "";
+  const s = (Date.now() - t) / 1000;
+  return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString("en-GB");
+};
+async function renderDocs() {
+  const box = $("#docs");
+  if (!box) return;
+  let docs;
+  try { docs = await (await fetch("/api/documents")).json(); } catch { return; }
+  const cur = state.variant || "master";
+  box.innerHTML = `<div class="docs-head"><strong>Documents</strong><span class="spacer"></span><button class="ghost" data-act="doc-new">+ New version</button></div>` +
+    docs.map((d) => {
+      const on = d.id === cur;
+      const meta = [d.master ? "everything you've done" : `${d.overrides} change${d.overrides === 1 ? "" : "s"}, ${d.hidden} hidden · inherits from Master`,
+        d.exported ? `exported ${new Date(d.exported.date).toLocaleDateString("en-GB")}` : "not exported yet"].join(" · ");
+      return `<div class="doc ${on ? "on" : ""}" data-doc="${esc(d.id)}">
+        <div class="doc-row"><span class="n">${esc(d.name)}</span><span class="when">${d.changed ? "edited " + ago(d.changed) : ""}</span></div>
+        <div class="meta">${esc(meta)}</div>
+        ${on ? `<div class="file"><input data-filename="${esc(d.id)}" value="${esc(d.fileName)}" placeholder="${esc(d.defaultFileName)}" title="PDF file name (Export PDF writes and updates this file)"><span>.pdf</span></div>
+        <div class="acts"><button data-act="doc-dup">Duplicate</button>${d.master ? "" : `<button data-act="doc-ad">Job ad</button><button data-act="doc-rename">Rename</button><button class="ghost" data-act="del-variant">Delete</button>`}</div>` : ""}
+      </div>`;
+    }).join("");
+}
+$("#editor").addEventListener("click", (e) => {
+  const doc = e.target.closest("[data-doc]");
+  if (!doc || e.target.closest("button, input") || doc.classList.contains("on")) return;
+  setVariant(doc.dataset.doc === "master" ? "" : doc.dataset.doc);
+  refresh();
+});
+$("#editor").addEventListener("change", async (e) => {
+  const id = e.target.dataset?.filename;
+  if (id === undefined) return;
+  e.stopPropagation();
+  await act("set_file_name", { fileName: e.target.value.replace(/\.pdf$/i, ""), variant: id === "master" ? undefined : id }, { editor: false });
+  renderDocs();
+}, true);
+async function duplicateDoc() {
+  const v = variantObj();
+  const name = (v ? v.name : "New version") + " (copy)";
+  const r = await api("create_variant", v ? { name, copyFrom: v.id } : { name: "New version" });
+  setVariant(r.id);
+  await refresh();
+  showToast(v ? `Duplicated as “${name}”.` : "New version created from the Master CV. Rename it and paste the job ad.", v ? "" : "Job ad", () => openVariantDialog(variantObj()));
+}
+
+// ---------- compare ----------
+state.compare = new URLSearchParams(location.search).get("compare") || "";
+$("#changesPanel").hidden = !state.compare;
+async function fillCompare() {
+  const sel = $("#compare");
+  const [exports, versions] = await Promise.all([(await fetch("/api/exports")).json(), api("list_versions", { limit: 40 })]);
+  const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
+  sel.innerHTML = opt("", "— nothing —") +
+    (state.variant ? opt("master", "Master CV") : "") +
+    (exports.length ? `<optgroup label="Exported PDFs">${exports.map((x) => opt("x:" + x.id, `${x.name}`)).join("")}</optgroup>` : "") +
+    (versions.length ? `<optgroup label="History (before…)">${versions.map((v) => opt("v:" + v.id, `${versionTime(v.id)} · before: ${readable(v.message)}`)).join("")}</optgroup>` : "");
+  if (state.compare && ![...sel.options].some((o) => o.value === state.compare)) sel.insertAdjacentHTML("beforeend", opt(state.compare, state.compare));
+  sel.value = state.compare;
+}
+function setCompare(v) {
+  state.compare = v || "";
+  $("#changesPanel").hidden = !state.compare;
+  reloadPreview();
+  fillCompare();
+}
+$("#compare").onfocus = fillCompare;
+$("#compare").onchange = (e) => setCompare(e.target.value);
+$("#changesClose").onclick = () => setCompare("");
+async function renderChanges() {
+  try {
+    const qs = new URLSearchParams({ compare: state.compare, ...(state.variant ? { variant: state.variant } : {}) });
+    const r = await fetch("/api/compare?" + qs);
+    const d = await r.json();
+    if (!r.ok) {
+      $("#changesTitle").textContent = r.status === 404 && d.error === "Not found"
+        ? "The server is older than this page: restart it (npm start) and reload."
+        : d.error;
+      $("#changesList").innerHTML = "";
+      return;
+    }
+    $("#changesTitle").textContent = d.count ? `${d.count} change${d.count === 1 ? "" : "s"} vs ${d.label}` : `No changes vs ${d.label}`;
+    $("#changesList").innerHTML = d.changes.map((c) =>
+      `<li data-goto="${esc(c.id)}"><span class="k ${c.kind}">${c.kind}</span><span>${esc(c.what)} <span class="w">· ${esc(c.where)}</span></span></li>`).join("");
+  } catch (e) {
+    $("#changesTitle").textContent = e.message;
+  }
+}
+$("#changesList").onclick = (e) => {
+  const li = e.target.closest("[data-goto]");
+  const el = li && preview.contentDocument?.querySelector(`[data-id="${CSS.escape(li.dataset.goto)}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  el.classList.add("cvder-focus");
+  setTimeout(() => el.classList.remove("cvder-focus"), 1600);
+};
+$("#changesPdf").onclick = () => exportPdf({ compare: state.compare });
+
 // ---------- history ----------
 function versionTime(id) {
   const iso = id.slice(0, 24).replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z/, "T$1:$2:$3.$4Z");
   const d = new Date(iso);
   return isNaN(d) ? "" : d.toLocaleString("en-GB");
 }
-$("#historyBtn").onclick = async () => {
-  const list = await api("list_versions", { limit: 100 });
-  $("#historyList").innerHTML = list.length
-    ? list.map((v) => `<li><time>${versionTime(v.id)}</time><span>before: ${esc(v.message)}</span><button data-version="${esc(v.id)}">Restore</button></li>`).join("")
+// Show names instead of internal ids in history messages ("Delete item i_x7" -> "Delete item “Frontend Developer”").
+function readable(msg) {
+  const label = {};
+  for (const v of state.cv.variants || []) label[v.id] = v.name;
+  for (const sec of state.cv.sections) {
+    label[sec.id] = sec.title;
+    for (const it of sec.items) label[it.id] = it.title || it.org || "item";
+  }
+  return msg.replace(/\b([vsi]_[a-z0-9]{4,8})\b/g, (m) => (label[m] ? `“${label[m]}”` : m)).replace(/ \(variant (“[^”]*”)\)/, " in $1");
+}
+
+// History per document: its own changes, plus (for a job version) Master changes it inherits.
+async function renderHistory() {
+  const list = await api("list_versions", { limit: 300 });
+  const cur = state.variant || "master", all = $("#historyAll").checked;
+  const names = Object.fromEntries([["master", "Master"], ...(state.cv.variants || []).map((v) => [v.id, v.name])]);
+  const rows = list.filter((v) => all || v.scope === cur || v.scope === "all" || (cur !== "master" && v.scope === "master"));
+  $("#historyScope").textContent = all ? "All documents." : cur === "master" ? "Changes to the Master CV." : `Changes to “${names[cur]}”, plus Master changes it inherits (yellow).`;
+  $("#historyList").innerHTML = rows.length
+    ? rows.slice(0, 120).map((v) => {
+        const tag = v.scope === "all" ? "" : `<span class="scope ${cur !== "master" && v.scope === "master" && !all ? "inherited" : ""}">${esc(names[v.scope] || "deleted version")}</span>`;
+        return `<li><time>${versionTime(v.id)}</time><span>before: ${esc(readable(v.message))}</span>${tag}<button class="ghost" data-compare="v:${esc(v.id)}">Compare</button><button data-version="${esc(v.id)}">Restore</button></li>`;
+      }).join("")
     : `<li class="muted">No changes yet.</li>`;
+}
+$("#historyBtn").onclick = async () => {
+  await renderHistory();
   $("#historyDialog").showModal();
 };
+$("#historyAll").onchange = renderHistory;
 $("#historyList").onclick = async (e) => {
+  if (e.target.dataset.compare) { $("#historyDialog").close(); return setCompare(e.target.dataset.compare); }
   const id = e.target.dataset.version;
   if (!id) return;
   $("#historyDialog").close();
@@ -842,6 +984,7 @@ setInterval(async () => {
 }, 1500);
 
 await loadWorkspace();
+fillCompare().catch(() => {});
 await refresh();
 await pollChat();
 setInterval(() => pollChat().catch(() => {}), 1500);

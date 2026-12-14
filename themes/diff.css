@@ -1,0 +1,14 @@
+/* Compare mode: marks on top of any theme. Screen and PDF alike (a compare PDF is for you, not for sending). */
+ins { text-decoration: none; background: #d8f5df; color: #0b6b2e; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+del { text-decoration: line-through; text-decoration-color: #c0392b; background: #fde4e1; color: #9b2c1f; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.diff-added, .diff-changed, .diff-removed, .diff-moved { position: relative; }
+.diff-added::before, .diff-changed::before, .diff-removed::before, .diff-moved::before {
+  content: ""; position: absolute; left: -9px; top: 1px; bottom: 1px; width: 3px; border-radius: 3px;
+}
+.diff-added::before { background: #2f9e57; }
+.diff-changed::before { background: #e0a100; }
+.diff-moved::before { background: #5b6bd5; }
+.diff-removed::before { background: #d6453a; }
+.diff-removed { opacity: .6; }
+.diff-removed li::marker { color: #d6453a; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

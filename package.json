@@ -5,7 +5,7 @@
   "type": "module",
   "description": "CV builder: CV as structured data, themes, per-job variants, MCP + in-app AI chat",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node --watch src/server.js",
     "shots": "node scripts/shots.js",
     "test": "node --test test/*.test.js"
   },
