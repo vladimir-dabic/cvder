@@ -13,6 +13,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "mammoth": "^1.13.1",
+    "pagedjs": "^0.4.3",
     "unpdf": "^3.0.0"
   }
 }

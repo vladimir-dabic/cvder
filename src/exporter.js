@@ -1,23 +1,11 @@
 // Saves the CV as a PDF into <workspace>/exports/ with headless Chrome (same renderer as the preview).
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as S from "./store.js";
 import { renderCv } from "./render.js";
 import { dataDir } from "./workspace.js";
-
-const BROWSERS = [
-  process.env.CHROME,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].filter(Boolean);
-
-export const findBrowser = () => BROWSERS.find((p) => fs.existsSync(p));
+import { findBrowser, printToPdf } from "./chrome.js";
 
 const safe = (s) => String(s || "").replace(/[\/\\:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
 
@@ -35,16 +23,15 @@ export async function exportPdf({ variant } = {}) {
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cvder-pdf-"));
   const html = path.join(tmp, "cv.html");
-  fs.writeFileSync(html, renderCv(resolved));
-  await new Promise((resolve, reject) =>
-    execFile(
-      browser,
-      ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--virtual-time-budget=5000", `--print-to-pdf=${file}`, `file://${html}`],
-      { timeout: 60_000 },
-      (err) => (err && !fs.existsSync(file) ? reject(new Error("PDF export failed: " + err.message)) : resolve()),
-    ),
-  );
+  fs.writeFileSync(html, renderCv(resolved, { paged: "inline" }));
+  // Wait for Paged.js to lay out the pages, then print: the PDF has exactly the pages the preview shows.
+  let pages;
+  try {
+    ({ pages } = await printToPdf(`file://${html}`, file));
+  } catch (e) {
+    throw new Error("PDF export failed: " + e.message);
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   if (!fs.existsSync(file)) throw new Error("PDF export failed: no file was written.");
-  return { file, name: path.basename(file) };
+  return { file, name: path.basename(file), pages };
 }

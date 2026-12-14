@@ -4,6 +4,7 @@ A CV builder where the CV is **data, not a document**. You edit it by hand in th
 
 - **Blocks**: profile + sections (experience, education, skills, text) made of items (position, company, place, from–to, achievements).
 - **Themes**: `classic`, `modern`, `compact`, `sidebar`, `timeline`, `editorial`, `terminal`. Same data, CSS only.
+- **Pages**: the preview lays the CV out in real A4 pages with Paged.js (page count above the preview); Export PDF waits for the same layout, so the PDF has exactly the pages you see. Items never split across pages; each theme sets its page margins with `@page`.
 - **Style**: tweaks on top of any theme (header alignment, accent color, density, name size, section titles, dates, bullets) in the **Style** panel or via `set_style`; **Save as theme** keeps the look as your own theme (`themes.json` in the working folder).
 - **Terms & job match**: a built-in list of ~250 roles and technologies with aliases (`data/terms.json`; add your own via `add_term` or the working folder's `terms.json`). Autocomplete for position/headline and skills, spelling cleanup (nextjs → Next.js), and **Job match** in a job version: which skills from the ad the CV shows and which are missing (also `match_job` for Claude).
 - **Fonts**: a font pair on top of any theme (Inter, IBM Plex, Space Grotesk, Syne, Fraunces, Playfair, DM, JetBrains Mono; Google Fonts).

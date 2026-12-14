@@ -116,7 +116,11 @@ const server = http.createServer(async (req, res) => {
       const resolved = S.resolve(cv, variant);
       const theme = url.searchParams.get("theme");
       if (theme && S.THEMES.includes(theme)) resolved.theme = theme;
-      return send(res, 200, renderCv(resolved), TYPES[".html"]);
+      return send(res, 200, renderCv(resolved, { paged: url.searchParams.get("paged") === "0" ? false : "url" }), TYPES[".html"]);
+    }
+    if (req.method === "GET" && url.pathname === "/vendor/paged.polyfill.min.js") {
+      const f = path.join(publicDir, "..", "node_modules", "pagedjs", "dist", "paged.polyfill.min.js");
+      return send(res, 200, fs.readFileSync(f), TYPES[".js"]);
     }
     if (req.method === "GET") {
       const file = path.join(publicDir, url.pathname === "/" ? "index.html" : url.pathname);

@@ -444,15 +444,16 @@ function reloadPreview() {
   const q = state.variant ? `?variant=${encodeURIComponent(state.variant)}` : "";
   preview.src = "/render" + q;
 }
-// Scale the A4 page down to fit the preview column (screen only; print is untouched).
+// Scale the A4 pages down to fit the preview column (screen only; print is untouched).
+// Applied after Paged.js has laid out the pages, so zoom never affects where pages break.
 function fitPreview() {
-  const doc = preview.contentDocument, page = doc?.querySelector(".page");
+  const doc = preview.contentDocument, page = doc?.querySelector(".pagedjs_pages") || doc?.querySelector("html:not(.paged) .page");
   if (!page) return;
   let st = doc.getElementById("cvder-fit");
   if (!st) { st = doc.createElement("style"); st.id = "cvder-fit"; doc.head.appendChild(st); }
   const pageW = 794 + 48; // 210mm at 96dpi + breathing room
   const z = Math.min(1, preview.clientWidth / pageW);
-  st.textContent = `@media screen { .page { zoom: ${z.toFixed(3)}; } }`;
+  st.textContent = `@media screen { .pagedjs_pages, html:not(.paged) .page { zoom: ${z.toFixed(3)}; } }`;
 }
 new ResizeObserver(() => fitPreview()).observe(preview);
 function markPreviewFocus() {
@@ -461,6 +462,15 @@ function markPreviewFocus() {
   doc.querySelectorAll(".cvder-focus").forEach((el) => el.classList.remove("cvder-focus"));
   if (state.focus) doc.querySelector(`[data-id="${CSS.escape(state.focus.id)}"]`)?.classList.add("cvder-focus");
 }
+// Paged.js inside the preview reports how many pages the CV has.
+window.addEventListener("message", (e) => {
+  if (e.source !== preview.contentWindow || typeof e.data?.cvderPages !== "number") return;
+  const n = e.data.cvderPages;
+  $("#previewHint").innerHTML = `<strong>${n} page${n === 1 ? "" : "s"}</strong> · A4 · Click a block to make it the AI chat topic.`;
+  fitPreview();
+  markPreviewFocus();
+});
+
 $("#pdfBtn").onclick = async () => {
   const btn = $("#pdfBtn");
   btn.disabled = true;
