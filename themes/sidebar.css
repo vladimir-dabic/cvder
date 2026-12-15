@@ -1,8 +1,10 @@
 /* Two columns: dark side column with header + skills, white main column. */
-:root { --font: "Avenir Next", "Helvetica Neue", Arial, sans-serif; --ink: #1f2328; --muted: #5d6470; --accent: #0f766e; --side-bg: #12302e; --side-ink: #e6f2f0; --side-muted: #a9c7c2; --pad: 0; }
+:root { --font: "Avenir Next", "Helvetica Neue", Arial, sans-serif; --ink: #1f2328; --muted: #5d6470; --accent: #0f766e; --side-ink: #e6f2f0; --side-muted: #a9c7c2;
+  /* The dark column and its highlights follow the accent color (teal by default). */
+  --side-bg: color-mix(in srgb, var(--accent) 35%, #08100f); --side-hi: color-mix(in srgb, var(--accent) 40%, #fff); --pad: 0; }
 /* Paged (preview + PDF): the side column is a running element placed in page 1's left margin box,
    the main column flows over as many pages as needed, and the band is painted on every page. */
-@page { margin: 16mm 14mm 14mm 82mm; background: linear-gradient(to right, #12302e 70mm, #fff 70mm); }
+@page { margin: 16mm 14mm 14mm 82mm; background: linear-gradient(to right, var(--side-bg) 70mm, #fff 70mm); }
 @page :first { @left-top { content: element(sidebar); vertical-align: top; width: 70mm; height: 267mm; margin: 0; } }
 .col-side { position: running(sidebar); color: var(--side-ink); padding: 0 8mm 0 10mm; font-size: var(--size, 10.5pt); line-height: 1.45; text-align: left; }
 /* Without Paged.js (fallback): a simple two-column page. */
@@ -11,10 +13,10 @@ html:not(.paged) .theme-sidebar .col-main { padding-left: 12mm; }
 .theme-sidebar .col-side { color: var(--side-ink); padding: 0 8mm 0 10mm; }
 
 .theme-sidebar h1 { color: #fff; font-size: 1.9em; }
-.theme-sidebar .headline { color: #7fd1c3; }
+.theme-sidebar .headline { color: var(--side-hi); }
 .theme-sidebar .contact { flex-direction: column; color: var(--side-muted); gap: 3px; margin-top: 12px; word-break: break-word; }
 .theme-sidebar .main-summary { margin: 0 0 14px; }
-.theme-sidebar .col-side h2 { color: #7fd1c3; }
+.theme-sidebar .col-side h2 { color: var(--side-hi); }
 .theme-sidebar .col-side .skill { flex-direction: column; gap: 0; margin-bottom: 8px; }
 .theme-sidebar .col-side .skill-text { color: var(--side-muted); }
 .theme-sidebar .col-main .sec:first-child { margin-top: 0; }

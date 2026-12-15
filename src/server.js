@@ -43,7 +43,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: "Forbidden origin" });
     }
     if (req.method === "GET" && url.pathname === "/api/cv") {
-      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, customThemes: S.customThemes(), options: S.OPTIONS, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
+      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, customThemes: S.customThemes(), options: S.OPTIONS, palettes: S.PALETTES, minContrast: S.MIN_CONTRAST, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
     }
     if (req.method === "GET" && url.pathname === "/api/rev") return send(res, 200, { rev: S.revision() });
     if (req.method === "GET" && url.pathname === "/api/tools") return send(res, 200, toolDefs);

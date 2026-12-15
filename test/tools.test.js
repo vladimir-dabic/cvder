@@ -97,6 +97,23 @@ test("style options, saved themes", async () => {
   assert.throws(() => runTool("set_theme", { theme: "nope" }), /Unknown theme/);
 });
 
+test("text colors, palettes and print contrast", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const S = await import("../src/store.js");
+  const { renderCv } = await import("../src/render.js");
+  for (const id of S.THEMES) assert.ok(S.PALETTES[id]?.accent.length >= 3, `palette for ${id}`);
+  let r = runTool("set_style", { reset: true, options: { ink: "#1F2937", muted: "#6b7280" } });
+  assert.deepEqual(r.options, { ink: "#1f2937", muted: "#6b7280" });
+  assert.equal(r.warnings, undefined, "dark colors pass");
+  const html = renderCv(S.resolve(S.load()));
+  assert.match(html, /--ink: #1f2937; --muted: #6b7280/);
+  assert.doesNotMatch(html, /data-ink=/, "colors are CSS variables, not attributes");
+  r = runTool("set_style", { options: { muted: "#cccccc", accent: "#ffd166" } });
+  assert.equal(r.warnings.length, 2, "light colors are flagged");
+  assert.match(r.warnings.join(" "), /Secondary text #cccccc is too light/);
+  runTool("set_style", { reset: true });
+});
+
 test("terms: extract, normalize, match_job", async () => {
   const T = await import("../src/terms.js");
   const { runTool } = await import("../src/tools.js");

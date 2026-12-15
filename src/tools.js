@@ -193,7 +193,7 @@ export const tools = [
     name: "list_themes",
     description: "List built-in themes, your saved themes (with their font and options) and the style options you can set with set_style.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
-    run: () => ({ builtIn: S.THEMES, yours: S.customThemes(), options: S.OPTIONS, fonts: Object.keys(S.FONTS) }),
+    run: () => ({ builtIn: S.THEMES, yours: S.customThemes(), options: S.OPTIONS, palettes: S.PALETTES, fonts: Object.keys(S.FONTS) }),
   },
   {
     name: "set_theme",
@@ -222,7 +222,7 @@ export const tools = [
     name: "set_style",
     description: `Tweak the look on top of the current theme, without changing theme. Only the given options change; "theme" resets one to the theme's default. Options: ${Object.entries(S.OPTIONS)
       .map(([k, o]) => `${k} (${o.values === "color" ? "#rrggbb" : o.values.join("|")})`)
-      .join(", ")}. reset: true clears all tweaks first. With variant: only for that variant.`,
+      .join(", ")}. Colors: list_themes gives each theme's palette (its default first); warnings flag colors too light for print. reset: true clears all tweaks first. With variant: only for that variant.`,
     input_schema: {
       type: "object",
       properties: {
@@ -244,7 +244,8 @@ export const tools = [
         const merged = { ...(reset ? {} : variant ? (target.options ?? cv.options) : target.options), ...options };
         for (const [k, v] of Object.entries(options)) if (v === "theme" || v === "") delete merged[k];
         target.options = S.cleanOptions(merged);
-        return { options: target.options };
+        const warnings = S.contrastWarnings(target.options);
+        return warnings.length ? { options: target.options, warnings } : { options: target.options };
       }),
   },
   {

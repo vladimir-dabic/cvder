@@ -8,7 +8,7 @@ const store = {
 
 const TYPE_LABEL = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
 const state = {
-  cv: null, rev: 0, themes: [], customThemes: [], options: {}, fonts: [], sectionTypes: [],
+  cv: null, rev: 0, themes: [], customThemes: [], options: {}, palettes: {}, minContrast: {}, fonts: [], sectionTypes: [],
   variant: new URLSearchParams(location.search).get("variant") || store.get("cvder.variant") || "",
   focus: null, // { id, label }
   pendingReload: false,
@@ -24,7 +24,7 @@ async function api(name, input = {}) {
 
 async function loadCv() {
   const data = await (await fetch("/api/cv")).json();
-  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, customThemes: data.customThemes, options: data.options, fonts: data.fonts, sectionTypes: data.sectionTypes });
+  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, customThemes: data.customThemes, options: data.options, palettes: data.palettes || {}, minContrast: data.minContrast || {}, fonts: data.fonts, sectionTypes: data.sectionTypes });
   if (state.variant && !variantObj()) setVariant("");
 }
 
@@ -97,16 +97,28 @@ $("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: st
 
 // ---------- style panel ----------
 const OPT_LABEL = { theme: "Theme", s: "S", m: "M", l: "L", xl: "XL" };
-const SWATCHES = ["#1f6feb", "#0f766e", "#2f855a", "#9a3412", "#d9502f", "#b4235a", "#6d28d9", "#1d1d1f"];
+// WCAG contrast of a #rrggbb color on white paper (same formula as the server).
+function contrastOnWhite(hex) {
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+const baseThemeOf = (id) => (state.themes.includes(id) ? id : state.customThemes.find((t) => t.id === id)?.base || "classic");
 function renderStyle() {
   const r = resolved(), opts = r.options || {};
+  const palette = state.palettes[baseThemeOf(r.theme)] || {};
   $("#styleScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
   $("#styleOptions").innerHTML = Object.entries(state.options).map(([k, o]) => {
     if (o.values === "color") {
+      const swatches = palette[k] || [];
+      const cur = opts[k] || swatches[0] || "#1d1d1f";
+      const min = state.minContrast[k], ratio = opts[k] ? contrastOnWhite(opts[k]) : null;
+      const warn = min && ratio && ratio < min
+        ? `<div class="contrast-warn">Too light for print: ${ratio.toFixed(1)}:1, aim for ${min}:1</div>` : "";
       return `<div class="opt"><span>${o.label}</span><div class="color-row">
-        <input type="color" id="accentInput" value="${esc(opts.accent || "#d9502f")}">
-        <div class="swatches">${SWATCHES.map((c) => `<button data-opt="accent" data-val="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div>
-        <div class="seg"><button data-opt="accent" data-val="theme" class="${opts.accent ? "" : "on"}">Theme</button></div></div></div>`;
+        <input type="color" data-color="${k}" value="${esc(cur)}">
+        <div class="swatches">${swatches.map((c, i) => `<button data-opt="${k}" data-val="${c}" style="background:${c}" class="${opts[k] === c ? "on" : ""}" title="${i ? c : `${c} (theme)`}"></button>`).join("")}</div>
+        <div class="seg"><button data-opt="${k}" data-val="theme" class="${opts[k] ? "" : "on"}">Theme</button></div></div>${warn}</div>`;
     }
     const cur = opts[k] || "theme";
     return `<div class="opt"><span>${o.label}</span><div class="seg">${o.values.map((v) =>
@@ -131,7 +143,7 @@ $("#styleOptions").addEventListener("click", (e) => {
   if (b) setStyle({ [b.dataset.opt]: b.dataset.val });
 });
 $("#styleOptions").addEventListener("change", (e) => {
-  if (e.target.id === "accentInput") setStyle({ accent: e.target.value });
+  if (e.target.dataset.color) setStyle({ [e.target.dataset.color]: e.target.value });
 });
 $("#styleReset").onclick = () => setStyle({}, { reset: true });
 const themeSaveBtn = $("#themeSave");

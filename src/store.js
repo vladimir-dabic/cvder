@@ -24,7 +24,38 @@ export const OPTIONS = {
   dates: { label: "Dates", values: ["theme", "right", "below", "above"] },
   bullets: { label: "Bullets", values: ["theme", "dot", "dash", "arrow", "square", "none"] },
   accent: { label: "Accent color", values: "color" }, // "#rrggbb" or absent
+  ink: { label: "Text color", values: "color" },
+  muted: { label: "Secondary text", values: "color" }, // dates, places, contact
 };
+
+// Each theme's default colors and a few accents that suit it (offered as swatches; any color still works).
+const INKS = ["#111111", "#1f2937", "#1e293b", "#2b2b2b"];
+const MUTEDS = ["#4b5563", "#5f6066", "#6b7280", "#6f6a63"];
+export const PALETTES = {
+  classic: { accent: ["#1d1d1f", "#1f3a5f", "#7a1f1f", "#2f4f3a"], ink: ["#1d1d1f", ...INKS], muted: ["#5f6066", ...MUTEDS] },
+  modern: { accent: ["#1f6feb", "#0b7285", "#5b3cc4", "#c2410c"], ink: ["#17202a", ...INKS], muted: ["#5b6573", ...MUTEDS] },
+  compact: { accent: ["#2e7d5b", "#1f6feb", "#6d28d9", "#b45309"], ink: ["#222222", ...INKS], muted: ["#666666", ...MUTEDS] },
+  sidebar: { accent: ["#0f766e", "#1d4ed8", "#9f1239", "#4d7c0f"], ink: ["#1f2328", ...INKS], muted: ["#5d6470", ...MUTEDS] },
+  timeline: { accent: ["#e76f51", "#2a9d8f", "#264653", "#9b2226"], ink: ["#22223b", ...INKS], muted: ["#6c6f86", ...MUTEDS] },
+  editorial: { accent: ["#9a3412", "#1e3a8a", "#14532d", "#6b21a8"], ink: ["#1b1b1b", ...INKS], muted: ["#6f6a63", ...MUTEDS] },
+  terminal: { accent: ["#2f855a", "#0369a1", "#b45309", "#be185d"], ink: ["#1e2329", ...INKS], muted: ["#6a737d", ...MUTEDS] },
+};
+for (const p of Object.values(PALETTES)) for (const k of ["ink", "muted"]) p[k] = [...new Set(p[k])];
+
+/** WCAG contrast ratio of a #rrggbb color on white paper. */
+export function contrastOnWhite(hex) {
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+// Minimum contrast for print: body text, secondary text, accent (headings, lines).
+export const MIN_CONTRAST = { ink: 7, muted: 4.5, accent: 3 };
+/** Warnings for colors that are too light to read when printed. */
+export function contrastWarnings(opts = {}) {
+  return Object.entries(MIN_CONTRAST)
+    .filter(([k, min]) => opts[k] && contrastOnWhite(opts[k]) < min)
+    .map(([k, min]) => `${OPTIONS[k].label} ${opts[k]} is too light for print (contrast ${contrastOnWhite(opts[k]).toFixed(1)}:1, aim for ${min}:1).`);
+}
 
 /** Keep only valid options; drop "theme"/empty values (= no override). */
 export function cleanOptions(opts = {}) {

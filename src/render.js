@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FONTS, baseTheme, cleanOptions } from "./store.js";
+import { FONTS, OPTIONS, baseTheme, cleanOptions } from "./store.js";
 import { TRUSTED } from "./diff.js";
 
 const themesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "themes");
@@ -55,6 +55,15 @@ const PAGED_FILE = path.join(themesDir, "..", "node_modules", "pagedjs", "dist",
  * paged: lay it out in real A4 pages with Paged.js (preview and PDF): "url" loads the script from the
  * app server, "inline" embeds it (for files opened from disk, e.g. PDF export).
  */
+// Color overrides as CSS variables (themes define --accent, --ink and --muted).
+function colorCss(opts) {
+  const vars = [];
+  if (opts.accent) vars.push(`--accent: ${opts.accent}`);
+  if (opts.ink) vars.push(`--ink: ${opts.ink}`);
+  if (opts.muted) vars.push(`--muted: ${opts.muted}`);
+  return vars.length ? `\n:root, body { ${vars.join("; ")}; }` : "";
+}
+
 export function renderCv(cv, { paged = false, diff = false } = {}) {
   const theme = baseTheme(cv.theme);
   const opts = cleanOptions(cv.options);
@@ -69,10 +78,10 @@ export function renderCv(cv, { paged = false, diff = false } = {}) {
     themeCss +
     font.css +
     fs.readFileSync(path.join(themesDir, "options.css"), "utf8") +
-    (opts.accent ? `\n:root, body { --accent: ${opts.accent}; }` : "") +
+    colorCss(opts) +
     (diff ? fs.readFileSync(path.join(themesDir, "diff.css"), "utf8") : "");
   const dataAttrs = Object.entries(opts)
-    .filter(([k]) => k !== "accent")
+    .filter(([k]) => OPTIONS[k]?.values !== "color")
     .map(([k, v]) => ` data-${k}="${esc(v)}"`)
     .join("");
   const p = cv.profile || {};
