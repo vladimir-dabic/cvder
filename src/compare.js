@@ -4,6 +4,7 @@ import path from "node:path";
 import * as S from "./store.js";
 import { dataDir } from "./workspace.js";
 import { diffCv } from "./diff.js";
+import { readCheckpoint } from "./checkpoints.js";
 
 const exportsDir = () => path.join(dataDir(), "exports");
 const metaDir = () => path.join(exportsDir(), ".cvder");
@@ -43,7 +44,7 @@ const resolveIn = (cv, variant) => S.resolve(cv, variant && (cv.variants || []).
 
 /**
  * The "before" side of a comparison. compare: "master" (variant vs master CV), "v:<historyId>" (a point in
- * History), "x:<exportId>" (an exported PDF). Returns { base, label }.
+ * History), "x:<exportId>" (an exported PDF), "c:<checkpointId>" (a saved checkpoint). Returns { base, label }.
  */
 export function baseFor(compare, variant) {
   const cv = S.load();
@@ -51,6 +52,10 @@ export function baseFor(compare, variant) {
   if (compare?.startsWith("v:")) {
     const { cv: snap, message } = S.readVersion(compare.slice(2));
     return { base: resolveIn(snap, variant), label: `Before: ${message}` };
+  }
+  if (compare?.startsWith("c:")) {
+    const cp = readCheckpoint(compare.slice(2));
+    return { base: resolveIn(cp.cv, variant), label: `Checkpoint “${cp.name}”` };
   }
   if (compare?.startsWith("x:")) {
     const { entry, cv: snap } = exportSnapshot(compare.slice(2));

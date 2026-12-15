@@ -4,6 +4,7 @@ import * as G from "./guides.js";
 import { exportPdf } from "./exporter.js";
 import * as T from "./terms.js";
 import { compareNow, listExports } from "./compare.js";
+import * as CP from "./checkpoints.js";
 
 const str = { type: "string" };
 const itemFields = {
@@ -221,15 +222,22 @@ export const tools = [
   {
     name: "set_style",
     description: `Tweak the look on top of the current theme, without changing theme. Only the given options change; "theme" resets one to the theme's default. Options: ${Object.entries(S.OPTIONS)
-      .map(([k, o]) => `${k} (${o.values === "color" ? "#rrggbb" : o.values.join("|")})`)
-      .join(", ")}. Colors: list_themes gives each theme's palette (its default first); warnings flag colors too light for print. reset: true clears all tweaks first. With variant: only for that variant.`,
+      .map(([k, o]) => `${k} (${o.values === "color" ? "#rrggbb" : o.values === "number" ? `${o.min}–${o.max}${o.unit}` : o.values.join("|")})`)
+      .join(", ")}. Number options are sliders for size and spacing (secGap between sections, itemGap between jobs in a section, titleGap below a section title, bulletGap, page margins in mm). Colors: list_themes gives each theme's palette (its default first); warnings flag colors too light for print. reset: true clears all tweaks first. With variant: only for that variant.`,
     input_schema: {
       type: "object",
       properties: {
         options: {
           type: "object",
           properties: Object.fromEntries(
-            Object.entries(S.OPTIONS).map(([k, o]) => [k, o.values === "color" ? { type: "string", description: "#rrggbb, or 'theme'" } : { type: "string", enum: o.values }]),
+            Object.entries(S.OPTIONS).map(([k, o]) => [
+              k,
+              o.values === "color"
+                ? { type: "string", description: "#rrggbb, or 'theme'" }
+                : o.values === "number"
+                  ? { type: ["number", "string"], description: `${o.label}: ${o.min}–${o.max}${o.unit}, or 'theme'` }
+                  : { type: "string", enum: o.values },
+            ]),
           ),
           additionalProperties: false,
         },
@@ -416,6 +424,7 @@ export const tools = [
       additionalProperties: false,
     },
     run: ({ profile = {}, sections, mode = "replace" }) =>
+      (CP.saveCheckpoint({ name: "Before import", kind: "auto" }),
       S.mutate(`Import CV (${mode})`, (cv) => {
         const fresh = sections.map((s) => ({
           id: S.newId("s"),
@@ -437,7 +446,7 @@ export const tools = [
           }
         }
         return { sections: fresh.map((s) => ({ id: s.id, title: s.title, items: s.items.length })) };
-      }),
+      })),
   },
   {
     name: "list_guides",
@@ -481,9 +490,28 @@ export const tools = [
     run: (input) => T.addTerm(input),
   },
   {
+    name: "save_checkpoint",
+    description:
+      "Save a named checkpoint of the whole CV (master + all versions), like the user's Save button. Do this before big changes (tailoring a whole version, rewriting many bullets), e.g. 'Before tailoring for Acme'.",
+    input_schema: { type: "object", properties: { name: str }, required: ["name"], additionalProperties: false },
+    run: ({ name }) => CP.saveCheckpoint({ name, kind: "manual" }),
+  },
+  {
+    name: "list_checkpoints",
+    description: "The saved checkpoints, newest first (id, name, time). Compare with one via compare_cv 'c:<id>'.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    run: () => CP.listCheckpoints(),
+  },
+  {
+    name: "restore_checkpoint",
+    description: "Restore the whole CV to a checkpoint (the current state stays in history, so this can be undone). Ask the user first.",
+    input_schema: { type: "object", properties: { checkpoint: str }, required: ["checkpoint"], additionalProperties: false },
+    run: ({ checkpoint }) => CP.restoreCheckpoint(checkpoint),
+  },
+  {
     name: "compare_cv",
     description:
-      "What changed in the CV (or a variant) compared with: 'master' (the variant vs the master CV), 'v:<historyId>' (a point in History, see list_versions) or 'x:<exportId>' (an exported PDF, see list_exports). Returns the list of changed blocks.",
+      "What changed in the CV (or a variant) compared with: 'master' (the variant vs the master CV), 'c:<checkpointId>' (a saved checkpoint, see list_checkpoints), 'v:<historyId>' (an autosave point, see list_versions) or 'x:<exportId>' (an exported PDF, see list_exports). Returns the list of changed blocks.",
     input_schema: { type: "object", properties: { compare: str, variant: variantArg }, required: ["compare"], additionalProperties: false },
     run: ({ compare, variant }) => {
       const { label, count, changes } = compareNow(compare, variant);

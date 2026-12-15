@@ -97,6 +97,26 @@ test("style options, saved themes", async () => {
   assert.throws(() => runTool("set_theme", { theme: "nope" }), /Unknown theme/);
 });
 
+test("sliders: size, spacing and margins", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const S = await import("../src/store.js");
+  const { renderCv } = await import("../src/render.js");
+  runTool("set_theme", { theme: "modern" });
+  const r = runTool("set_style", { reset: true, options: { size: "9.83", secGap: 99, itemGap: 4, marginY: 12, marginX: 14, leading: "x" } });
+  assert.deepEqual(r.options, { size: 9.8, secGap: 40, itemGap: 4, marginY: 12, marginX: 14 }, "stepped, clamped, junk dropped");
+  let html = renderCv(S.resolve(S.load()));
+  assert.match(html, /--size: 9.8pt !important; --sec-gap: 40px !important; --item-gap: 4px !important/);
+  assert.match(html, /@page \{ margin-top: 12mm; margin-bottom: 12mm; margin-right: 14mm; margin-left: 14mm; \}/);
+  assert.doesNotMatch(html, /data-size=/);
+  runTool("set_theme", { theme: "sidebar" });
+  html = renderCv(S.resolve(S.load()));
+  assert.doesNotMatch(html, /margin-left: 14mm/, "two-column theme keeps its side column margin");
+  runTool("set_style", { options: { secGap: "theme" } });
+  assert.equal(S.load().options.secGap, undefined);
+  runTool("set_style", { reset: true });
+  runTool("set_theme", { theme: "modern" });
+});
+
 test("text colors, palettes and print contrast", async () => {
   const { runTool } = await import("../src/tools.js");
   const S = await import("../src/store.js");
@@ -186,4 +206,34 @@ test("documents, file names, history scope", async () => {
   assert.ok(d.changed);
   runTool("set_file_name", { fileName: "Ana_CV" });
   assert.equal(documents()[0].fileName, "Ana_CV");
+});
+
+test("history: no-op saves skipped, bursts merged", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const n0 = runTool("list_versions", { limit: 300 }).length;
+  const cur = (await import("../src/store.js")).load().profile.name;
+  runTool("update_profile", { fields: { name: cur } }); // no change
+  assert.equal(runTool("list_versions", { limit: 300 }).length, n0, "no-op adds nothing");
+  for (const t of ["classic", "modern", "compact", "editorial"]) runTool("set_theme", { theme: t });
+  const vs = runTool("list_versions", { limit: 300 });
+  assert.ok(vs.length <= n0 + 1, "theme burst is one entry");
+  assert.match(vs[0].message, /^Theme/);
+});
+
+test("checkpoints: save, status, compare, restore, auto before import", async () => {
+  const { runTool } = await import("../src/tools.js");
+  const CP = await import("../src/checkpoints.js");
+  const S = await import("../src/store.js");
+  const cp = runTool("save_checkpoint", { name: "Sent to Acme" });
+  assert.equal(CP.status().changes, 0);
+  assert.equal(CP.status().identical, true);
+  runTool("update_profile", { fields: { summary: "Changed after checkpoint." } });
+  assert.ok(CP.status().changes >= 1);
+  const c = runTool("compare_cv", { compare: "c:" + cp.id });
+  assert.ok(c.changes.some((x) => x.id === "profile"));
+  runTool("restore_checkpoint", { checkpoint: cp.id });
+  assert.equal(CP.status().identical, true);
+  assert.notEqual(S.load().profile.summary, "Changed after checkpoint.");
+  runTool("import_cv", { mode: "append", sections: [{ type: "text", title: "Languages", items: [{ text: "English" }] }] });
+  assert.equal(runTool("list_checkpoints")[0].name, "Before import");
 });

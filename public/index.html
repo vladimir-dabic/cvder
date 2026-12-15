@@ -21,6 +21,8 @@
       <span class="doc-name" id="docName">Master CV</span>
       <span class="doc-file" id="docFile"></span>
     </div>
+    <button id="saveBtn" title="Save a named checkpoint (⌘S)">Save</button>
+    <span class="save-state" id="saveState"></span>
   </div>
   <div class="tb-group">
     <label class="field-inline">Theme <select id="themes"></select></label>
@@ -53,6 +55,20 @@
     </div>
     <iframe id="preview" title="CV preview"></iframe>
   </section>
+  <aside class="stylebar" id="stylePanel" hidden>
+    <div class="style-head"><strong>Style</strong><span class="muted" id="styleScope"></span><span class="spacer"></span>
+      <button class="icon" id="styleClose" aria-label="Close" title="Close (Esc)">✕</button></div>
+    <div class="style-body">
+      <p class="muted pop-note">Tweaks on top of the theme. “Theme” keeps what the theme does; a dimmed slider shows the theme's value.</p>
+      <div id="styleOptions"></div>
+    </div>
+    <div class="pop-foot">
+      <button class="ghost" id="styleReset">Reset tweaks</button>
+      <span class="spacer"></span>
+      <button class="ghost" id="themeDelete" hidden>Delete theme</button>
+      <button id="themeSave">Save as theme…</button>
+    </div>
+  </aside>
   <aside class="chat" id="chat">
     <div class="chat-head">
       <strong>AI</strong>
@@ -88,11 +104,20 @@
   </form>
 </dialog>
 
-<dialog id="historyDialog">
+<dialog id="saveDialog">
+  <form method="dialog" id="saveForm">
+    <h3>Save checkpoint</h3>
+    <p class="muted">A named point you can always go back to or compare with. Your work is autosaved anyway; checkpoints are the moments worth remembering (e.g. “Sent to Acme”, “Before big rewrite”).</p>
+    <label>Name <input name="name" placeholder="e.g. Sent to Acme" autocomplete="off"></label>
+    <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><span class="spacer"></span><button value="save" class="primary">Save checkpoint</button></div>
+  </form>
+</dialog>
+
+<dialog id="historyDialog" class="wide">
   <h3>History</h3>
   <p class="muted" id="historyScope"></p>
-  <p class="muted">Every change is saved. “Restore” takes the CV back to the state before that change (and that can be undone too).</p>
-  <label class="check"><input type="checkbox" id="historyAll"> Show changes of all documents</label>
+  <label class="check"><input type="checkbox" id="historySteps"> Show every autosave step</label>
+  <label class="check" id="historyAllWrap" hidden><input type="checkbox" id="historyAll"> …of all documents</label>
   <ul id="historyList" class="history"></ul>
   <form method="dialog"><button class="ghost">Close</button></form>
 </dialog>
@@ -117,17 +142,6 @@
   </div>
 </dialog>
 
-<div class="popover" id="stylePanel" hidden>
-  <div class="pop-head"><strong>Style</strong><span class="muted" id="styleScope"></span><span class="spacer"></span><button class="icon" id="styleClose" aria-label="Close">✕</button></div>
-  <p class="muted pop-note">Tweaks on top of the theme. “Theme” keeps what the theme does.</p>
-  <div id="styleOptions"></div>
-  <div class="pop-foot">
-    <button class="ghost" id="styleReset">Reset tweaks</button>
-    <span class="spacer"></span>
-    <button class="ghost" id="themeDelete" hidden>Delete theme</button>
-    <button id="themeSave">Save as theme…</button>
-  </div>
-</div>
 
 <div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastAction" class="ghost"></button><button id="toastClose" class="icon" aria-label="Close">✕</button></div>
 

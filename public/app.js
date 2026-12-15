@@ -8,7 +8,7 @@ const store = {
 
 const TYPE_LABEL = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
 const state = {
-  cv: null, rev: 0, themes: [], customThemes: [], options: {}, palettes: {}, minContrast: {}, fonts: [], sectionTypes: [],
+  cv: null, rev: 0, themes: [], customThemes: [], options: {}, palettes: {}, density: {}, minContrast: {}, fonts: [], sectionTypes: [],
   variant: new URLSearchParams(location.search).get("variant") || store.get("cvder.variant") || "",
   focus: null, // { id, label }
   pendingReload: false,
@@ -24,7 +24,7 @@ async function api(name, input = {}) {
 
 async function loadCv() {
   const data = await (await fetch("/api/cv")).json();
-  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, customThemes: data.customThemes, options: data.options, palettes: data.palettes || {}, minContrast: data.minContrast || {}, fonts: data.fonts, sectionTypes: data.sectionTypes });
+  Object.assign(state, { cv: data.cv, rev: data.rev, themes: data.themes, customThemes: data.customThemes, options: data.options, palettes: data.palettes || {}, density: data.density || {}, minContrast: data.minContrast || {}, fonts: data.fonts, sectionTypes: data.sectionTypes });
   if (state.variant && !variantObj()) setVariant("");
 }
 
@@ -51,6 +51,7 @@ async function refresh({ editor = true } = {}) {
   if (editor) renderEditor();
   renderTopbar();
   reloadPreview();
+  updateSaveState();
   if (state.variant && !editor) renderMatch();
 }
 
@@ -95,7 +96,7 @@ function renderTopbar() {
 $("#themes").onchange = (e) => act("set_theme", { theme: e.target.value, variant: state.variant || undefined }, { editor: false });
 $("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: state.variant || undefined }, { editor: false });
 
-// ---------- style panel ----------
+// ---------- style sidebar ----------
 const OPT_LABEL = { theme: "Theme", s: "S", m: "M", l: "L", xl: "XL" };
 // WCAG contrast of a #rrggbb color on white paper (same formula as the server).
 function contrastOnWhite(hex) {
@@ -104,11 +105,49 @@ function contrastOnWhite(hex) {
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
 }
 const baseThemeOf = (id) => (state.themes.includes(id) ? id : state.customThemes.find((t) => t.id === id)?.base || "classic");
+
+// What the theme does for each slider, read from the rendered preview (so a dimmed slider shows the real value).
+const SLIDER_FALLBACK = { size: 10.5, leading: 1.45, nameSize: 2.1, h2Size: 1.05, secGap: 16, titleGap: 6, itemGap: 10, bulletGap: 1, marginY: 15, marginX: 17 };
+function themeValues() {
+  const out = { ...SLIDER_FALLBACK };
+  try {
+    const doc = preview.contentDocument, win = preview.contentWindow;
+    const cs = (sel) => { const el = doc.querySelector(sel); return el && win.getComputedStyle(el); };
+    const px = (v) => parseFloat(v) || 0;
+    const body = cs("body"), bodyPx = px(body.fontSize);
+    out.size = +(bodyPx * 0.75).toFixed(1);
+    if (body.lineHeight !== "normal") out.leading = +(px(body.lineHeight) / bodyPx).toFixed(2);
+    const h1 = cs("h1"), h1Parent = doc.querySelector("h1")?.parentElement;
+    if (h1 && h1Parent) out.nameSize = +(px(h1.fontSize) / px(win.getComputedStyle(h1Parent).fontSize)).toFixed(2);
+    const h2el = doc.querySelector(".col-main h2, .sec h2");
+    if (h2el) {
+      const h2 = win.getComputedStyle(h2el);
+      out.h2Size = +(px(h2.fontSize) / px(win.getComputedStyle(h2el.parentElement).fontSize)).toFixed(2);
+      out.titleGap = Math.round(px(h2.marginBottom));
+    }
+    const secs = doc.querySelectorAll(".sec");
+    if (secs[1]) out.secGap = Math.round(px(win.getComputedStyle(secs[1]).marginTop));
+    const item = cs(".sec-experience .item") || cs(".item"); if (item) out.itemGap = Math.round(px(item.marginBottom));
+    const li = cs("li"); if (li) out.bulletGap = px(li.marginTop);
+    const page = cs(".pagedjs_page");
+    const mm = (v) => (v.trim().endsWith("px") ? px(v) / 3.7795 : px(v));
+    if (page) {
+      const t = page.getPropertyValue("--pagedjs-margin-top"), rgt = page.getPropertyValue("--pagedjs-margin-right");
+      if (t) out.marginY = Math.round(mm(t));
+      if (rgt) out.marginX = Math.round(mm(rgt));
+    }
+  } catch {}
+  return out;
+}
+const fmt = (o, v) => `${+(+v).toFixed(o.step < 0.1 ? 2 : o.step < 1 ? 1 : 0)}${o.unit}`;
+
 function renderStyle() {
+  if (!state.cv) return;
   const r = resolved(), opts = r.options || {};
   const palette = state.palettes[baseThemeOf(r.theme)] || {};
+  const themeVals = themeValues();
   $("#styleScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
-  $("#styleOptions").innerHTML = Object.entries(state.options).map(([k, o]) => {
+  const control = (k, o) => {
     if (o.values === "color") {
       const swatches = palette[k] || [];
       const cur = opts[k] || swatches[0] || "#1d1d1f";
@@ -120,32 +159,98 @@ function renderStyle() {
         <div class="swatches">${swatches.map((c, i) => `<button data-opt="${k}" data-val="${c}" style="background:${c}" class="${opts[k] === c ? "on" : ""}" title="${i ? c : `${c} (theme)`}"></button>`).join("")}</div>
         <div class="seg"><button data-opt="${k}" data-val="theme" class="${opts[k] ? "" : "on"}">Theme</button></div></div>${warn}</div>`;
     }
+    if (o.values === "number") {
+      const set = opts[k] != null, v = set ? opts[k] : Math.min(o.max, Math.max(o.min, themeVals[k] ?? o.min));
+      return `<div class="opt slider${set ? "" : " theme"}" title="${set ? "" : "Theme value: drag to change"}"><span>${o.label}</span>
+        <input type="range" data-range="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}">
+        <output>${fmt(o, v)}</output>
+        <button class="ghost reset" data-opt="${k}" data-val="theme" title="Back to the theme's value">Theme</button></div>`;
+    }
     const cur = opts[k] || "theme";
     return `<div class="opt"><span>${o.label}</span><div class="seg">${o.values.map((v) =>
       `<button data-opt="${k}" data-val="${v}" class="${v === cur ? "on" : ""}">${OPT_LABEL[v] || v}</button>`).join("")}</div></div>`;
-  }).join("");
+  };
+  const groups = {};
+  for (const [k, o] of Object.entries(state.options)) if (o.ui !== false) (groups[o.group] ||= []).push([k, o]);
+  // Density: presets that set the spacing sliders at once.
+  const densityOn = (d) => Object.entries(state.density[d] || {}).every(([k, v]) => opts[k] === v);
+  const presets = Object.keys(state.density || {});
+  const densitySeg = presets.length
+    ? `<div class="seg" title="Presets for size, spacing and margins">${["theme", ...presets].map((d) =>
+        `<button data-density="${d}" class="${(d === "theme" ? !presets.some(densityOn) : densityOn(d)) ? "on" : ""}">${d === "theme" ? "Theme" : d[0].toUpperCase() + d.slice(1)}</button>`).join("")}</div>` : "";
+  $("#styleOptions").innerHTML = Object.entries(groups).map(([g, list]) =>
+    `<div class="opt-group"><h4>${esc(g)}${g === "Spacing" ? densitySeg : ""}</h4>${list.map(([k, o]) => control(k, o)).join("")}</div>`).join("");
   const custom = state.customThemes.find((t) => t.id === r.theme);
   $("#themeDelete").hidden = !custom;
   $("#themeSave").textContent = custom ? `Update “${custom.name}”` : "Save as theme…";
 }
 const setStyle = (options, extra = {}) => act("set_style", { options, variant: state.variant || undefined, ...extra }, { editor: false });
-$("#styleBtn").onclick = () => {
-  $("#stylePanel").hidden = !$("#stylePanel").hidden;
-  if (!$("#stylePanel").hidden) renderStyle();
-};
-$("#styleClose").onclick = () => ($("#stylePanel").hidden = true);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#stylePanel").hidden = true; });
-document.addEventListener("mousedown", (e) => {
-  if (!$("#stylePanel").hidden && !e.target.closest("#stylePanel, #styleBtn")) $("#stylePanel").hidden = true;
-});
-$("#styleOptions").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-opt]");
-  if (b) setStyle({ [b.dataset.opt]: b.dataset.val });
+
+// While a slider moves, the preview updates at once (CSS only); on release the value is saved and the
+// CV re-rendered, so page breaks are recalculated. Margins only show after release.
+function liveCss(k, v) {
+  const B = "body:not(#_)";
+  return {
+    size: `${B} { --size: ${v}pt !important; } ${B} .col-side { font-size: ${v}pt !important; }`,
+    leading: `${B}, ${B} .col-side { line-height: ${v} !important; }`,
+    nameSize: `${B} h1 { font-size: ${v}em !important; }`,
+    h2Size: `${B} h2 { font-size: ${v}em !important; }`,
+    secGap: `${B} { --sec-gap: ${v}px !important; }`,
+    itemGap: `${B} { --item-gap: ${v}px !important; }`,
+    titleGap: `${B} h2 { margin-bottom: ${v}px !important; }`,
+    bulletGap: `${B} li { margin-top: ${v}px !important; margin-bottom: ${v}px !important; }`,
+  }[k] || "";
+}
+const liveVals = {};
+$("#styleOptions").addEventListener("input", (e) => {
+  const k = e.target.dataset.range;
+  if (!k) return;
+  const o = state.options[k];
+  e.target.closest(".slider").classList.remove("theme");
+  e.target.nextElementSibling.textContent = fmt(o, e.target.value);
+  liveVals[k] = e.target.value;
+  const doc = preview.contentDocument;
+  if (!doc) return;
+  let st = doc.getElementById("cvder-live");
+  if (!st) { st = doc.createElement("style"); st.id = "cvder-live"; doc.head.appendChild(st); }
+  st.textContent = Object.entries(liveVals).map(([kk, vv]) => liveCss(kk, vv)).join("\n");
 });
 $("#styleOptions").addEventListener("change", (e) => {
   if (e.target.dataset.color) setStyle({ [e.target.dataset.color]: e.target.value });
+  if (e.target.dataset.range) {
+    const k = e.target.dataset.range;
+    delete liveVals[k];
+    setStyle({ [k]: Number(e.target.value) });
+  }
+});
+$("#styleOptions").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-density]");
+  if (d) {
+    const keys = [...new Set(Object.values(state.density).flatMap(Object.keys))];
+    const preset = state.density[d.dataset.density] || {};
+    return setStyle({ density: "theme", ...Object.fromEntries(keys.map((k) => [k, preset[k] ?? "theme"])) });
+  }
+  const b = e.target.closest("[data-opt]");
+  if (b) setStyle({ [b.dataset.opt]: b.dataset.val });
 });
 $("#styleReset").onclick = () => setStyle({}, { reset: true });
+
+// The Style sidebar takes the chat's place on the right; closing it brings the chat back if it was open.
+let chatWasOpen = false;
+function openStyle(open) {
+  const panel = $("#stylePanel"), chat = $("#chat");
+  if (open === !panel.hidden) return;
+  if (open) { chatWasOpen = !chat.hidden; chat.hidden = true; panel.hidden = false; renderStyle(); }
+  else { panel.hidden = true; if (chatWasOpen) chat.hidden = false; }
+  $("#styleBtn").classList.toggle("on", open);
+  try { localStorage.setItem("cvder.style", open ? "1" : ""); } catch {}
+  setTimeout(fitPreview, 0);
+}
+$("#styleBtn").onclick = () => openStyle($("#stylePanel").hidden);
+$("#styleClose").onclick = () => openStyle(false);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#stylePanel").hidden && !e.target.closest("input, textarea, select, dialog")) openStyle(false);
+});
 const themeSaveBtn = $("#themeSave");
 themeSaveBtn.onclick = async () => {
   const custom = state.customThemes.find((t) => t.id === resolved().theme);
@@ -487,6 +592,8 @@ window.addEventListener("message", (e) => {
   $("#previewHint").innerHTML = `<strong>${n} page${n === 1 ? "" : "s"}</strong> · A4 · Click a block to make it the AI chat topic.`;
   fitPreview();
   markPreviewFocus();
+  // The theme's values for the sliders are known once the pages are laid out.
+  if (!$("#stylePanel").hidden && !Object.keys(liveVals).length) renderStyle();
 });
 
 $("#pdfBtn").onclick = () => exportPdf({});
@@ -672,7 +779,13 @@ $("#modeToggle").onclick = () => {
   const cur = document.documentElement.dataset.theme || "system";
   applyMode(MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
 };
-$("#chatToggle").onclick = () => { $("#chat").hidden = !$("#chat").hidden; };
+$("#chatToggle").onclick = () => {
+  const open = $("#chat").hidden;
+  if (open && !$("#stylePanel").hidden) { chatWasOpen = true; openStyle(false); }
+  else $("#chat").hidden = !open;
+  setTimeout(fitPreview, 0);
+};
+try { if (localStorage.getItem("cvder.style")) openStyle(true); } catch {}
 
 function tailor() {
   $("#chat").hidden = false;
@@ -887,17 +1000,54 @@ async function duplicateDoc() {
   showToast(v ? `Duplicated as “${name}”.` : "New version created from the Master CV. Rename it and paste the job ad.", v ? "" : "Job ad", () => openVariantDialog(variantObj()));
 }
 
+// ---------- save (checkpoints) ----------
+async function updateSaveState() {
+  try {
+    const s = await (await fetch("/api/status" + (state.variant ? `?variant=${encodeURIComponent(state.variant)}` : ""))).json();
+    const el = $("#saveState");
+    if (!s.checkpoint) { el.textContent = "no checkpoint yet"; el.className = "save-state"; return; }
+    const dirty = s.changes > 0 || !s.identical;
+    el.textContent = s.changes > 0 ? `● ${s.changes} change${s.changes === 1 ? "" : "s"} since “${s.checkpoint.name}”`
+      : s.identical ? `✓ saved as “${s.checkpoint.name}”` : `● other documents changed since “${s.checkpoint.name}”`;
+    el.className = "save-state " + (dirty ? "dirty" : "clean");
+    el.title = `Last checkpoint: ${new Date(s.checkpoint.at).toLocaleString("en-GB")}. Click to see what changed.`;
+    el.dataset.cp = s.checkpoint.id;
+  } catch {}
+}
+$("#saveState").onclick = () => { const id = $("#saveState").dataset.cp; if (id) setCompare("c:" + id); };
+function openSave() {
+  $("#saveForm").name.value = "";
+  $("#saveDialog").showModal();
+  $("#saveForm").name.focus();
+}
+$("#saveBtn").onclick = openSave;
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("#saveDialog").open) openSave(); }
+});
+$("#saveDialog").addEventListener("close", async () => {
+  if ($("#saveDialog").returnValue !== "save") return;
+  // Leave any field being edited first, so its change is part of the checkpoint.
+  document.activeElement?.blur?.();
+  await new Promise((r) => setTimeout(r, 300));
+  const r = await fetch("/api/checkpoints", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: $("#saveForm").name.value }) });
+  const cp = await r.json();
+  if (!r.ok) return showToast(cp.error);
+  showToast(`Saved checkpoint “${cp.name}”.`);
+  updateSaveState();
+});
+
 // ---------- compare ----------
 state.compare = new URLSearchParams(location.search).get("compare") || "";
 $("#changesPanel").hidden = !state.compare;
 async function fillCompare() {
   const sel = $("#compare");
-  const [exports, versions] = await Promise.all([(await fetch("/api/exports")).json(), api("list_versions", { limit: 40 })]);
+  const [exports, versions, cps] = await Promise.all([(await fetch("/api/exports")).json(), api("list_versions", { limit: 40 }), api("list_checkpoints")]);
   const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
   sel.innerHTML = opt("", "— nothing —") +
     (state.variant ? opt("master", "Master CV") : "") +
+    (cps.length ? `<optgroup label="Checkpoints">${cps.map((c) => opt("c:" + c.id, `${c.name} · ${new Date(c.at).toLocaleDateString("en-GB")}`)).join("")}</optgroup>` : "") +
     (exports.length ? `<optgroup label="Exported PDFs">${exports.map((x) => opt("x:" + x.id, `${x.name}`)).join("")}</optgroup>` : "") +
-    (versions.length ? `<optgroup label="History (before…)">${versions.map((v) => opt("v:" + v.id, `${versionTime(v.id)} · before: ${readable(v.message)}`)).join("")}</optgroup>` : "");
+    (versions.length ? `<optgroup label="Autosave steps (before…)">${versions.map((v) => opt("v:" + v.id, `${versionTime(v.id)} · before: ${readable(v.message)}`)).join("")}</optgroup>` : "");
   if (state.compare && ![...sel.options].some((o) => o.value === state.compare)) sel.insertAdjacentHTML("beforeend", opt(state.compare, state.compare));
   sel.value = state.compare;
 }
@@ -956,8 +1106,24 @@ function readable(msg) {
   return msg.replace(/\b([vsi]_[a-z0-9]{4,8})\b/g, (m) => (label[m] ? `“${label[m]}”` : m)).replace(/ \(variant (“[^”]*”)\)/, " in $1");
 }
 
-// History per document: its own changes, plus (for a job version) Master changes it inherits.
+// History: by default the moments that matter (checkpoints and exported PDFs); every autosave step on request.
 async function renderHistory() {
+  const steps = $("#historySteps").checked;
+  $("#historyAllWrap").hidden = !steps;
+  if (!steps) {
+    const [cps, exps] = await Promise.all([api("list_checkpoints"), (await fetch("/api/exports")).json()]);
+    const rows = [
+      ...cps.map((c) => ({ at: c.at, kind: c.kind === "auto" ? "auto" : "manual", label: c.name, compare: "c:" + c.id, restore: c.id })),
+      ...exps.map((x) => ({ at: Date.parse(x.date), kind: "export", label: `PDF: ${x.name}`, compare: "x:" + x.id })),
+    ].sort((a, b) => b.at - a.at);
+    $("#historyScope").textContent = "Checkpoints (Save / ⌘S, automatic ones before big steps) and exported PDFs. They are kept until you delete them.";
+    $("#historyList").innerHTML = rows.length
+      ? rows.map((r) => `<li><time>${new Date(r.at).toLocaleString("en-GB")}</time><span><strong>${esc(r.label)}</strong></span>
+          <span class="kind ${r.kind}">${r.kind === "manual" ? "checkpoint" : r.kind === "auto" ? "automatic" : "export"}</span>
+          <button class="ghost" data-compare="${esc(r.compare)}">Compare</button>${r.restore ? `<button data-checkpoint="${esc(r.restore)}">Restore</button>` : ""}</li>`).join("")
+      : `<li class="muted">No checkpoints yet. Press Save (⌘S) when the CV is in a state worth remembering.</li>`;
+    return;
+  }
   const list = await api("list_versions", { limit: 300 });
   const cur = state.variant || "master", all = $("#historyAll").checked;
   const names = Object.fromEntries([["master", "Master"], ...(state.cv.variants || []).map((v) => [v.id, v.name])]);
@@ -975,8 +1141,15 @@ $("#historyBtn").onclick = async () => {
   $("#historyDialog").showModal();
 };
 $("#historyAll").onchange = renderHistory;
+$("#historySteps").onchange = renderHistory;
 $("#historyList").onclick = async (e) => {
   if (e.target.dataset.compare) { $("#historyDialog").close(); return setCompare(e.target.dataset.compare); }
+  if (e.target.dataset.checkpoint) {
+    if (!confirmDelete(e.target)) return;
+    $("#historyDialog").close();
+    await act("restore_checkpoint", { checkpoint: e.target.dataset.checkpoint });
+    return showToast("Restored. The state before is still in the autosave steps, so this can be undone.");
+  }
   const id = e.target.dataset.version;
   if (!id) return;
   $("#historyDialog").close();

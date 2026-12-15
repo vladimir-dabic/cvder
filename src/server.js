@@ -14,6 +14,7 @@ import * as T from "./terms.js";
 import * as W from "./workspace.js";
 import { exportPdf } from "./exporter.js";
 import { compareNow, listExports } from "./compare.js";
+import * as CP from "./checkpoints.js";
 import { chooseFolder, reveal } from "./finder.js";
 
 const PORT = Number(process.env.CVDER_PORT || 4747);
@@ -43,7 +44,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: "Forbidden origin" });
     }
     if (req.method === "GET" && url.pathname === "/api/cv") {
-      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, customThemes: S.customThemes(), options: S.OPTIONS, palettes: S.PALETTES, minContrast: S.MIN_CONTRAST, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
+      return send(res, 200, { cv: S.load(), rev: S.revision(), themes: S.THEMES, customThemes: S.customThemes(), options: S.OPTIONS, palettes: S.PALETTES, density: S.DENSITY, minContrast: S.MIN_CONTRAST, fonts: Object.entries(S.FONTS).map(([key, f]) => ({ key, label: f.label })), sectionTypes: S.SECTION_TYPES });
     }
     if (req.method === "GET" && url.pathname === "/api/rev") return send(res, 200, { rev: S.revision() });
     if (req.method === "GET" && url.pathname === "/api/tools") return send(res, 200, toolDefs);
@@ -71,6 +72,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/exports") return send(res, 200, listExports());
     if (req.method === "GET" && url.pathname === "/api/documents") return send(res, 200, documents());
+    if (req.method === "GET" && url.pathname === "/api/status") return send(res, 200, CP.status(url.searchParams.get("variant") || undefined));
+    if (req.method === "GET" && url.pathname === "/api/checkpoints") return send(res, 200, CP.listCheckpoints());
+    if (req.method === "POST" && url.pathname === "/api/checkpoints") return send(res, 200, CP.saveCheckpoint(await readJson(req)));
+    if (req.method === "POST" && url.pathname === "/api/checkpoints/delete") return send(res, 200, CP.deleteCheckpoint((await readJson(req)).id));
     // --- terms (autocomplete) + job match ---
     if (req.method === "GET" && url.pathname === "/api/terms") return send(res, 200, T.terms());
     if (req.method === "GET" && url.pathname === "/api/match") {

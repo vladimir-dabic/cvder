@@ -15,6 +15,13 @@ const t = (v) => (v && typeof v === "object" ? (TRUSTED.has(v) ? v.__html : "") 
 const has = (v) => (v && typeof v === "object" ? TRUSTED.has(v) && !!v.__html : !!v);
 const diffCls = (x) => (x?._diff ? ` diff-${x._diff}` : "");
 
+function roman(n) {
+  const r = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let out = "";
+  for (const [v, sym] of r) while (n >= v) { out += sym; n -= v; }
+  return out;
+}
+
 function dates(i) {
   if (!has(i.from) && !has(i.to)) return "";
   return `<span class="dates">${t(i.from)}${has(i.from) && has(i.to) ? " – " : ""}${t(i.to)}</span>`;
@@ -64,6 +71,35 @@ function colorCss(opts) {
   return vars.length ? `\n:root, body { ${vars.join("; ")}; }` : "";
 }
 
+// Slider values as CSS. "body:not(#_)" outranks the theme and the preset options (data-* attributes).
+// Page margins go to @page (paged preview + PDF) and --pad (plain fallback); a two-column theme keeps
+// its left margin, which holds the side column.
+function sliderCss(opts, theme) {
+  const B = "body:not(#_)";
+  const rules = [];
+  const vars = [];
+  if (opts.size != null) vars.push(`--size: ${opts.size}pt !important`);
+  if (opts.secGap != null) vars.push(`--sec-gap: ${opts.secGap}px !important`);
+  if (opts.itemGap != null) vars.push(`--item-gap: ${opts.itemGap}px !important`);
+  if (vars.length) rules.push(`${B} { ${vars.join("; ")}; }`);
+  if (opts.size != null) rules.push(`${B} .col-side { font-size: ${opts.size}pt !important; }`);
+  if (opts.leading != null) rules.push(`${B}, ${B} .col-side { line-height: ${opts.leading} !important; }`);
+  if (opts.nameSize != null) rules.push(`${B} h1 { font-size: ${opts.nameSize}em !important; }`);
+  if (opts.h2Size != null) rules.push(`${B} h2 { font-size: ${opts.h2Size}em !important; }`);
+  if (opts.titleGap != null) rules.push(`${B} h2 { margin-bottom: ${opts.titleGap}px !important; }`);
+  if (opts.bulletGap != null) rules.push(`${B} li { margin-top: ${opts.bulletGap}px !important; margin-bottom: ${opts.bulletGap}px !important; }`);
+  const y = opts.marginY, x = opts.marginX;
+  if (y != null || x != null) {
+    const m = [];
+    if (y != null) m.push(`margin-top: ${y}mm`, `margin-bottom: ${y}mm`);
+    if (x != null) m.push(`margin-right: ${x}mm`);
+    if (x != null && !TWO_COLUMN.has(theme)) m.push(`margin-left: ${x}mm`);
+    rules.push(`@page { ${m.join("; ")}; }`);
+    if (!TWO_COLUMN.has(theme)) rules.push(`html:not(.paged) ${B} .page { padding: ${y ?? 15}mm ${x ?? 17}mm !important; }`);
+  }
+  return rules.length ? "\n" + rules.join("\n") : "";
+}
+
 export function renderCv(cv, { paged = false, diff = false } = {}) {
   const theme = baseTheme(cv.theme);
   const opts = cleanOptions(cv.options);
@@ -79,14 +115,16 @@ export function renderCv(cv, { paged = false, diff = false } = {}) {
     font.css +
     fs.readFileSync(path.join(themesDir, "options.css"), "utf8") +
     colorCss(opts) +
+    sliderCss(opts, theme) +
     (diff ? fs.readFileSync(path.join(themesDir, "diff.css"), "utf8") : "");
   const dataAttrs = Object.entries(opts)
-    .filter(([k]) => OPTIONS[k]?.values !== "color")
+    .filter(([k]) => Array.isArray(OPTIONS[k]?.values))
     .map(([k, v]) => ` data-${k}="${esc(v)}"`)
     .join("");
   const p = cv.profile || {};
   const contact = [p.email, p.phone, p.location, ...(p.links || [])].filter(has);
-  const section = (s) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2>${t(s.title)}</h2>
+  // Section numbers as attributes: themes number sections with attr() (Paged.js breaks CSS counters).
+  const section = (s, i) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2 data-n="${i + 1}" data-nn="${String(i + 1).padStart(2, "0")}" data-roman="${roman(i + 1)}">${t(s.title)}</h2>
 ${s.items.map((it) => item(it, s.type)).join("\n")}
 </section>`;
   const header = `<header data-id="profile">

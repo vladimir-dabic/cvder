@@ -13,20 +13,55 @@ const historyDir = () => path.join(dataDir(), "history");
 const SAMPLE_FILE = path.join(root, "data", "sample.json");
 const MAX_HISTORY = 300;
 
-export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal", "panels", "bands", "ledger"];
+export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal", "panels", "bands", "ledger", "swiss", "gazette", "datasheet", "score", "vertical"];
 
 // Style options: tweaks on top of any theme (themes/options.css). "theme" = keep what the theme does.
+// group: where the Style sidebar shows it; ui: false = kept for the API (and old documents), not shown.
+// A number option ({ min, max, step, unit }) is a slider; absent = what the theme does.
 export const OPTIONS = {
-  header: { label: "Header", values: ["theme", "left", "center", "right"] },
-  density: { label: "Density", values: ["theme", "compact", "airy"] },
-  name: { label: "Name size", values: ["theme", "s", "m", "l", "xl"] },
-  h2: { label: "Section titles", values: ["theme", "underline", "caps", "plain", "bar", "pill"] },
-  dates: { label: "Dates", values: ["theme", "right", "below", "above"] },
-  bullets: { label: "Bullets", values: ["theme", "dot", "dash", "arrow", "square", "none"] },
-  accent: { label: "Accent color", values: "color" }, // "#rrggbb" or absent
-  ink: { label: "Text color", values: "color" },
-  muted: { label: "Secondary text", values: "color" }, // dates, places, contact
+  header: { label: "Header", group: "Layout", values: ["theme", "left", "center", "right"] },
+  h2: { label: "Section titles", group: "Layout", values: ["theme", "underline", "caps", "plain", "bar", "pill"] },
+  dates: { label: "Dates", group: "Layout", values: ["theme", "right", "below", "above"] },
+  bullets: { label: "Bullets", group: "Layout", values: ["theme", "dot", "dash", "arrow", "square", "none"] },
+  accent: { label: "Accent color", group: "Colors", values: "color" }, // "#rrggbb" or absent
+  ink: { label: "Text color", group: "Colors", values: "color" },
+  muted: { label: "Secondary text", group: "Colors", values: "color" }, // dates, places, contact
+  size: { label: "Font size", group: "Text", values: "number", min: 8, max: 12.5, step: 0.1, unit: "pt" },
+  leading: { label: "Line height", group: "Text", values: "number", min: 1.1, max: 1.8, step: 0.05, unit: "" },
+  nameSize: { label: "Name size", group: "Text", values: "number", min: 1.2, max: 4, step: 0.05, unit: "em" },
+  h2Size: { label: "Section title size", group: "Text", values: "number", min: 0.7, max: 1.8, step: 0.05, unit: "em" },
+  secGap: { label: "Between sections", group: "Spacing", values: "number", min: 0, max: 40, step: 1, unit: "px" },
+  titleGap: { label: "Below section title", group: "Spacing", values: "number", min: 0, max: 24, step: 1, unit: "px" },
+  itemGap: { label: "Between items (jobs, schools)", group: "Spacing", values: "number", min: 0, max: 30, step: 1, unit: "px" },
+  bulletGap: { label: "Between bullets", group: "Spacing", values: "number", min: 0, max: 8, step: 0.5, unit: "px" },
+  marginY: { label: "Page margin top/bottom", group: "Page", values: "number", min: 5, max: 30, step: 1, unit: "mm" },
+  marginX: { label: "Page margin left/right", group: "Page", values: "number", min: 5, max: 30, step: 1, unit: "mm" },
+  density: { label: "Density", ui: false, values: ["theme", "compact", "airy"] },
+  name: { label: "Name size (preset)", ui: false, values: ["theme", "s", "m", "l", "xl"] },
 };
+// Density presets the Style sidebar applies to the sliders.
+export const DENSITY = {
+  compact: { size: 9.4, secGap: 10, itemGap: 6, marginY: 11, marginX: 13 },
+  airy: { size: 11, secGap: 22, itemGap: 14, marginY: 20, marginX: 22 },
+};
+
+/** Keep only valid options; drop "theme"/empty values (= no override). */
+export function cleanOptions(opts = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(opts || {})) {
+    const def = OPTIONS[k];
+    if (!def || v == null || v === "" || v === "theme") continue;
+    if (def.values === "color") {
+      if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase();
+    } else if (def.values === "number") {
+      const n = Number(v);
+      if (!Number.isFinite(n)) continue;
+      const stepped = Math.round((Math.min(def.max, Math.max(def.min, n)) - def.min) / def.step) * def.step + def.min;
+      out[k] = Number(stepped.toFixed(3));
+    } else if (def.values.includes(v)) out[k] = v;
+  }
+  return out;
+}
 
 // Each theme's default colors and a few accents that suit it (offered as swatches; any color still works).
 const INKS = ["#111111", "#1f2937", "#1e293b", "#2b2b2b"];
@@ -42,6 +77,12 @@ export const PALETTES = {
   panels: { accent: ["#3056d3", "#0f766e", "#7c3aed", "#be123c"], ink: ["#1b2330", ...INKS], muted: ["#5a6474", ...MUTEDS] },
   bands: { accent: ["#1e3a5f", "#14532d", "#4c1d95", "#7f1d1d"], ink: ["#1a1d23", ...INKS], muted: ["#5c6370", ...MUTEDS] },
   ledger: { accent: ["#b4532a", "#1f4e79", "#2f6b3a", "#6b2c5f"], ink: ["#1c1f24", ...INKS], muted: ["#5f6670", ...MUTEDS] },
+  // From the Claude Design canvas: each design's own accent options.
+  swiss: { accent: ["#e5341b", "#1f4bff", "#111111"], ink: ["#111111", ...INKS], muted: ["#555555", ...MUTEDS] },
+  gazette: { accent: ["#8c2f1f", "#1e4a3a", "#1b1a17"], ink: ["#1b1a17", ...INKS], muted: ["#5a554c", ...MUTEDS] },
+  datasheet: { accent: ["#f04a00", "#0b6e4f", "#2d3be0"], ink: ["#111111", ...INKS], muted: ["#555555", ...MUTEDS] },
+  score: { accent: ["#9a2a2a", "#1f4d3a", "#1a1a1a"], ink: ["#1a1a1a", ...INKS], muted: ["#555555", ...MUTEDS] },
+  vertical: { accent: ["#2a33d9", "#121212", "#c2361b"], ink: ["#121212", ...INKS], muted: ["#555555", ...MUTEDS] },
 };
 for (const p of Object.values(PALETTES)) for (const k of ["ink", "muted"]) p[k] = [...new Set(p[k])];
 
@@ -58,19 +99,6 @@ export function contrastWarnings(opts = {}) {
   return Object.entries(MIN_CONTRAST)
     .filter(([k, min]) => opts[k] && contrastOnWhite(opts[k]) < min)
     .map(([k, min]) => `${OPTIONS[k].label} ${opts[k]} is too light for print (contrast ${contrastOnWhite(opts[k]).toFixed(1)}:1, aim for ${min}:1).`);
-}
-
-/** Keep only valid options; drop "theme"/empty values (= no override). */
-export function cleanOptions(opts = {}) {
-  const out = {};
-  for (const [k, v] of Object.entries(opts || {})) {
-    const def = OPTIONS[k];
-    if (!def || v == null || v === "" || v === "theme") continue;
-    if (def.values === "color") {
-      if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase();
-    } else if (def.values.includes(v)) out[k] = v;
-  }
-  return out;
 }
 
 // Your own themes: a named base theme + font + options, saved in the workspace (themes.json).
@@ -132,15 +160,46 @@ export function revision() {
 export const scope = { current: null };
 let seq = 0;
 
+// One kind of change on one target, for merging bursts ("Theme modern", "Theme compact"… -> one entry).
+function burstKey(message, sc) {
+  const m = message.match(/^(Theme|Font|Style|File name)\b/) || message.match(/^(Profile|Edit item \S+|Rename section|Edit version \S+|Move \S+)/);
+  return m ? `${m[1].replace(/:$/, "")}|${sc}` : null;
+}
+const BURST_MS = 5 * 60 * 1000;
+
 function save(cv, message) {
   const HISTORY_DIR = historyDir(), CV_FILE = cvFile();
+  const before = load();
+  const next = JSON.stringify(cv, null, 2);
+  // Nothing changed (e.g. leaving a field without editing it): no history entry, no write.
+  if (JSON.stringify(before, null, 2) === next) return;
   fs.mkdirSync(HISTORY_DIR, { recursive: true });
-  // Sortable id: time, then a per-process counter (keeps order within one millisecond), then randomness.
-  const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + String(seq++ % 10000).padStart(4, "0") + Math.random().toString(36).slice(2, 6);
-  // Snapshot the state *before* the change, labelled with the change about to be made.
-  fs.writeFileSync(path.join(HISTORY_DIR, id + ".json"), JSON.stringify({ message, scope: scope.current || "all", at: Date.now(), cv: load() }));
+  const sc = scope.current || "all";
+  const key = burstKey(message, sc);
+  const files = fs.readdirSync(HISTORY_DIR).filter((f) => f.endsWith(".json")).sort();
+  const lastFile = files.at(-1);
+  let merged = false;
+  if (key && lastFile) {
+    // Same kind of change on the same thing within 5 minutes: keep the earlier snapshot (the state before the
+    // whole burst) and just count it, instead of a new entry for every click.
+    const last = JSON.parse(fs.readFileSync(path.join(HISTORY_DIR, lastFile), "utf8"));
+    if (last.key === key && Date.now() - (last.lastAt || last.at || 0) < BURST_MS) {
+      last.count = (last.count || 1) + 1;
+      last.lastAt = Date.now();
+      const base = (message.match(/^(Theme|Font|Style|File name)\b/) || [])[1] || message.replace(/ \(variant [^)]*\)$/, "").replace(/^Profile: .*/, "Profile");
+      last.message = `${base} · ${last.count} changes`;
+      fs.writeFileSync(path.join(HISTORY_DIR, lastFile), JSON.stringify(last));
+      merged = true;
+    }
+  }
+  if (!merged) {
+    // Sortable id: time, then a per-process counter (keeps order within one millisecond), then randomness.
+    const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + String(seq++ % 10000).padStart(4, "0") + Math.random().toString(36).slice(2, 6);
+    // Snapshot the state *before* the change, labelled with the change about to be made.
+    fs.writeFileSync(path.join(HISTORY_DIR, id + ".json"), JSON.stringify({ message, scope: sc, key, at: Date.now(), cv: before }));
+  }
   const tmp = CV_FILE + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(cv, null, 2));
+  fs.writeFileSync(tmp, next);
   fs.renameSync(tmp, CV_FILE);
   const old = fs.readdirSync(HISTORY_DIR).sort();
   for (const f of old.slice(0, Math.max(0, old.length - MAX_HISTORY))) fs.unlinkSync(path.join(HISTORY_DIR, f));
