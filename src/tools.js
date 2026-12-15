@@ -198,7 +198,7 @@ export const tools = [
   {
     name: "set_theme",
     description:
-      "Switch the theme: a built-in one (classic, modern, compact, sidebar, timeline, editorial, terminal) or a saved one (id from list_themes). A built-in theme keeps your current font and style options; a saved theme applies its own font and options. With variant: only for that variant.",
+      `Switch the theme: a built-in one (${S.THEMES.join(", ")}) or a saved one (id from list_themes). A built-in theme keeps your current font and style options; a saved theme applies its own font and options. With variant: only for that variant.`,
     input_schema: {
       type: "object",
       properties: { theme: str, variant: variantArg },

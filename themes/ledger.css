@@ -1,0 +1,11 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap");
+/* Ledger: a rule between sections, section titles in a narrow left column beside their content. */
+:root { --font: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; --ink: #1c1f24; --muted: #5f6670; --accent: #b4532a; --size: 9.8pt; --h2-case: uppercase; --h2-track: .1em; --sec-gap: 0; }
+.theme-ledger header { padding-bottom: 6mm; border-bottom: 2px solid var(--ink); }
+.theme-ledger h1 { font-weight: 700; }
+.theme-ledger .sec { position: relative; padding: 5mm 0 3mm 36mm; border-bottom: 1px solid #d6d9de; }
+.theme-ledger .sec:last-child { border-bottom: 0; }
+.theme-ledger h2 { position: absolute; left: 0; top: 5mm; width: 32mm; font-size: .8em; line-height: 1.3; color: var(--accent); }
+.theme-ledger h2::before { content: ""; display: block; width: 14px; height: 3px; background: var(--accent); margin-bottom: 5px; }
+.theme-ledger h3 { font-weight: 600; }
+.theme-ledger .item:last-child { margin-bottom: 4px; }

@@ -1,0 +1,13 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap");
+/* Bold structure: a solid accent band opens every section, the header sits on a full-width color block. */
+:root { --font: "Manrope", "Helvetica Neue", Arial, sans-serif; --ink: #1a1d23; --muted: #5c6370; --accent: #1e3a5f; --size: 10pt; --h2-case: uppercase; --h2-track: .14em; --sec-gap: 14px; }
+.theme-bands header { background: var(--accent); color: #fff; padding: 7mm 8mm 6mm; margin: 0 0 2px; }
+.theme-bands h1 { color: #fff; font-weight: 800; letter-spacing: -.01em; }
+.theme-bands .headline { color: color-mix(in srgb, var(--accent) 25%, #fff); }
+.theme-bands .contact { color: color-mix(in srgb, var(--accent) 15%, #fff); }
+.theme-bands .summary { color: #fff; opacity: .92; }
+.theme-bands h2 { background: color-mix(in srgb, var(--accent) 12%, #fff); color: var(--accent); border-left: 5px solid var(--accent); font-size: .85em; font-weight: 800; padding: 5px 9px; margin: 0 0 9px; }
+.theme-bands h3 { font-weight: 800; }
+.theme-bands .item { padding-left: 9px; }
+.theme-bands li::marker { color: var(--accent); }
+@media print { .theme-bands header, .theme-bands h2 { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

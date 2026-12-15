@@ -13,7 +13,7 @@ const historyDir = () => path.join(dataDir(), "history");
 const SAMPLE_FILE = path.join(root, "data", "sample.json");
 const MAX_HISTORY = 300;
 
-export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal"];
+export const THEMES = ["classic", "modern", "compact", "sidebar", "timeline", "editorial", "terminal", "panels", "bands", "ledger"];
 
 // Style options: tweaks on top of any theme (themes/options.css). "theme" = keep what the theme does.
 export const OPTIONS = {
@@ -39,6 +39,9 @@ export const PALETTES = {
   timeline: { accent: ["#e76f51", "#2a9d8f", "#264653", "#9b2226"], ink: ["#22223b", ...INKS], muted: ["#6c6f86", ...MUTEDS] },
   editorial: { accent: ["#9a3412", "#1e3a8a", "#14532d", "#6b21a8"], ink: ["#1b1b1b", ...INKS], muted: ["#6f6a63", ...MUTEDS] },
   terminal: { accent: ["#2f855a", "#0369a1", "#b45309", "#be185d"], ink: ["#1e2329", ...INKS], muted: ["#6a737d", ...MUTEDS] },
+  panels: { accent: ["#3056d3", "#0f766e", "#7c3aed", "#be123c"], ink: ["#1b2330", ...INKS], muted: ["#5a6474", ...MUTEDS] },
+  bands: { accent: ["#1e3a5f", "#14532d", "#4c1d95", "#7f1d1d"], ink: ["#1a1d23", ...INKS], muted: ["#5c6370", ...MUTEDS] },
+  ledger: { accent: ["#b4532a", "#1f4e79", "#2f6b3a", "#6b2c5f"], ink: ["#1c1f24", ...INKS], muted: ["#5f6670", ...MUTEDS] },
 };
 for (const p of Object.values(PALETTES)) for (const k of ["ink", "muted"]) p[k] = [...new Set(p[k])];
 

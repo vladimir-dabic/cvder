@@ -1,0 +1,12 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap");
+/* Each section sits in its own softly tinted panel with an accent edge: sections can't blur together. */
+:root { --font: "Inter", "Helvetica Neue", Arial, sans-serif; --ink: #1b2330; --muted: #5a6474; --accent: #3056d3; --size: 10pt; --h2-case: uppercase; --h2-track: .1em; --sec-gap: 9px; }
+.theme-panels header { padding: 4mm 5mm 5mm; border-bottom: 3px solid var(--accent); margin-bottom: 4px; }
+.theme-panels h1 { color: var(--ink); font-weight: 700; letter-spacing: -.01em; }
+.theme-panels .sec { background: color-mix(in srgb, var(--accent) 6%, #fff); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 4mm 5mm 3mm; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.theme-panels h2 { font-size: .9em; font-weight: 700; margin-bottom: 8px; }
+.theme-panels .item { padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, #fff); }
+.theme-panels .item:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 4px; }
+.theme-panels h3 { font-weight: 600; }
+.theme-panels li::marker { color: var(--accent); }
+@media print { .theme-panels .sec { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
