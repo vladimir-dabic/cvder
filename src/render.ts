@@ -2,21 +2,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FONTS, OPTIONS, baseTheme, cleanOptions } from "./store.js";
-import { TRUSTED } from "./diff.js";
+import { FONTS, OPTIONS, baseTheme, cleanOptions } from "./store.ts";
+import { TRUSTED } from "./diff.ts";
+import type { Options, RenderCv, RenderItem, RenderSection, SectionType, Text } from "./types.ts";
 
 const themesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "themes");
 
-const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ENT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ENT[c]);
 
 // Text value: a string (escaped) or {__html} produced by the diff engine (built from escaped text).
-const t = (v) => (v && typeof v === "object" ? (TRUSTED.has(v) ? v.__html : "") : esc(v));
-const has = (v) => (v && typeof v === "object" ? TRUSTED.has(v) && !!v.__html : !!v);
-const diffCls = (x) => (x?._diff ? ` diff-${x._diff}` : "");
+const t = (v: Text | undefined): string => (v && typeof v === "object" ? (TRUSTED.has(v) ? v.__html : "") : esc(v));
+const has = (v: Text | undefined): boolean => (v && typeof v === "object" ? TRUSTED.has(v) && !!v.__html : !!v);
+const diffCls = (x: { _diff?: string } | undefined) => (x?._diff ? ` diff-${x._diff}` : "");
 
-function roman(n) {
-  const r = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+function roman(n: number): string {
+  const r: [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
   let out = "";
   for (const [v, sym] of r) while (n >= v) { out += sym; n -= v; }
   return out;
@@ -24,16 +25,16 @@ function roman(n) {
 
 // data-f names the field a piece of text comes from ("item:<id>:title", "profile:name", "section:<id>",
 // "item:<id>:bullets:<n>"), so the preview can edit it in place.
-const F = (...parts) => ` data-f="${esc(parts.join(":"))}"`;
+const F = (...parts: (string | number)[]) => ` data-f="${esc(parts.join(":"))}"`;
 
-function dates(i) {
+function dates(i: RenderItem): string {
   if (!has(i.from) && !has(i.to)) return "";
   const from = has(i.from) ? `<span${F("item", i.id, "from")}>${t(i.from)}</span>` : "";
   const to = has(i.to) ? `<span${F("item", i.id, "to")}>${t(i.to)}</span>` : "";
   return `<span class="dates">${from}${from && to ? " – " : ""}${to}</span>`;
 }
 
-function item(i, type) {
+function item(i: RenderItem, type: SectionType): string {
   const cls = diffCls(i);
   if (type === "skills") {
     return `<div class="item skill${cls}" data-id="${esc(i.id)}"><span class="skill-name"${F("item", i.id, "title")}>${t(i.title)}</span><span class="skill-text"${F("item", i.id, "text")}>${t(i.text)}</span></div>`;
@@ -41,8 +42,8 @@ function item(i, type) {
   if (type === "text") {
     return `<div class="item text${cls}" data-id="${esc(i.id)}">${has(i.title) ? `<h3${F("item", i.id, "title")}>${t(i.title)}</h3>` : ""}<p${F("item", i.id, "text")}>${t(i.text)}</p></div>`;
   }
-  const bullets = (i.bullets || []).map((b, n) => [b, n]).filter(([b]) => has(b));
-  const sub = [["org", i.org], ["location", i.location]].filter(([, v]) => has(v));
+  const bullets = (i.bullets || []).map((b, n): [Text, number] => [b, n]).filter(([b]) => has(b));
+  const sub = ([["org", i.org], ["location", i.location]] as [string, Text | undefined][]).filter(([, v]) => has(v));
   return `<div class="item${cls}" data-id="${esc(i.id)}">
   <div class="item-head"><h3${F("item", i.id, "title")}>${t(i.title)}</h3>${dates(i)}</div>
   <div class="item-sub">${sub.map(([k, v]) => `<span${F("item", i.id, k)}>${t(v)}</span>`).join(" · ")}</div>
@@ -51,7 +52,7 @@ function item(i, type) {
 </div>`;
 }
 
-function fontCss(key) {
+function fontCss(key: string): { link: string; css: string } {
   const f = FONTS[key];
   if (!f?.families) return { link: "", css: "" };
   const href = `https://fonts.googleapis.com/css2?${f.families.map((x) => "family=" + x).join("&")}&display=swap`;
@@ -70,7 +71,7 @@ const PAGED_FILE = path.join(themesDir, "..", "node_modules", "pagedjs", "dist",
  * app server, "inline" embeds it (for files opened from disk, e.g. PDF export).
  */
 // Color overrides as CSS variables (themes define --accent, --ink and --muted).
-function colorCss(opts) {
+function colorCss(opts: Options): string {
   const vars = [];
   if (opts.accent) vars.push(`--accent: ${opts.accent}`);
   if (opts.ink) vars.push(`--ink: ${opts.ink}`);
@@ -81,7 +82,7 @@ function colorCss(opts) {
 // Slider values as CSS. "body:not(#_)" outranks the theme and the preset options (data-* attributes).
 // Page margins go to @page (paged preview + PDF) and --pad (plain fallback); a two-column theme keeps
 // its left margin, which holds the side column.
-function sliderCss(opts, theme) {
+function sliderCss(opts: Options, theme: string): string {
   const B = "body:not(#_)";
   const rules = [];
   const vars = [];
@@ -107,7 +108,7 @@ function sliderCss(opts, theme) {
   return rules.length ? "\n" + rules.join("\n") : "";
 }
 
-export function renderCv(cv, { paged = false, diff = false } = {}) {
+export function renderCv(cv: RenderCv, { paged = false, diff = false }: { paged?: false | "url" | "inline"; diff?: boolean } = {}): string {
   const theme = baseTheme(cv.theme);
   const opts = cleanOptions(cv.options);
   let themeCss = fs.readFileSync(path.join(themesDir, theme + ".css"), "utf8");
@@ -129,12 +130,12 @@ export function renderCv(cv, { paged = false, diff = false } = {}) {
     .map(([k, v]) => ` data-${k}="${esc(v)}"`)
     .join("");
   const p = cv.profile || {};
-  const contact = [["email", p.email], ["phone", p.phone], ["location", p.location], ...(p.links || []).map((l, n) => [`links:${n}`, l])]
+  const contact = ([["email", p.email], ["phone", p.phone], ["location", p.location]] as [string, Text | undefined][]).concat((p.links || []).map((l, n): [string, Text | undefined] => [`links:${n}`, l]))
     .filter(([, v]) => has(v))
     .map(([k, v]) => `<span${F("profile", k)}>${t(v)}</span>`);
   // Section numbers as attributes: themes number sections with attr() (Paged.js breaks CSS counters).
-  const section = (s, i) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2 data-n="${i + 1}" data-nn="${String(i + 1).padStart(2, "0")}" data-roman="${roman(i + 1)}"${F("section", s.id)}>${t(s.title)}</h2>
-${s.items.map((it) => item(it, s.type)).join("\n")}
+  const section = (s: RenderSection, i: number) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2 data-n="${i + 1}" data-nn="${String(i + 1).padStart(2, "0")}" data-roman="${roman(i + 1)}"${F("section", s.id)}>${t(s.title)}</h2>
+${s.items.map((it: RenderItem) => item(it, s.type)).join("\n")}
 </section>`;
   const header = `<header data-id="profile">
   <h1${F("profile", "name")}>${t(p.name)}</h1>

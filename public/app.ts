@@ -1,21 +1,50 @@
 // cvder editor. Every edit is a call to the same tools Claude uses (POST /api/tool).
-const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Served to the browser with the types stripped (src/server.ts), so only erasable TypeScript here.
+import type { Cv, CustomTheme, Item, OptionDef, Options, Palette, Section, Variant } from "../src/types.ts";
+
+/**
+ * The element for a selector. The editor's markup is fixed, so a missing element is a bug, not a state.
+ * Typed as an input by default (a superset of HTMLElement), since most lookups read or set a value.
+ */
+const $ = <T extends HTMLElement = HTMLInputElement>(s: string, el: ParentNode = document): T => el.querySelector(s) as T;
+/** An event's target, as the element it is in this editor. */
+const tgt = (e: Event): HTMLInputElement => e.target as HTMLInputElement;
+const ENT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ENT[c]);
 const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  get: (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string | null) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 
-const TYPE_LABEL = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
-const state = {
-  cv: null, rev: 0, themes: [], customThemes: [], options: {}, palettes: {}, density: {}, minContrast: {}, fonts: [], sectionTypes: [],
+const TYPE_LABEL: Record<string, string> = { experience: "Experience", education: "Education", skills: "Skills", text: "Text" };
+
+interface Focus { id: string; label: string }
+interface State {
+  cv: Cv;
+  rev: number;
+  themes: string[];
+  customThemes: CustomTheme[];
+  options: Record<string, OptionDef>;
+  palettes: Record<string, Palette>;
+  density: Record<string, Options>;
+  minContrast: Record<string, number>;
+  fonts: { key: string; label: string }[];
+  sectionTypes: string[];
+  variant: string;
+  focus: Focus | null;
+  pendingReload: boolean;
+  compare?: string;
+  [key: string]: unknown;
+}
+const state: State = {
+  cv: null as unknown as Cv, rev: 0, themes: [], customThemes: [], options: {}, palettes: {}, density: {}, minContrast: {}, fonts: [], sectionTypes: [],
   variant: new URLSearchParams(location.search).get("variant") || store.get("cvder.variant") || "",
   focus: null, // { id, label }
   pendingReload: false,
 };
 
 // ---------- data ----------
-async function api(name, input = {}) {
+async function api(name: string, input: Record<string, unknown> = {}): Promise<any> {
   const r = await fetch("/api/tool", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, input }) });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error);
@@ -28,9 +57,14 @@ async function loadCv() {
   if (state.variant && !variantObj()) setVariant("");
 }
 
-const variantObj = () => (state.cv.variants || []).find((v) => v.id === state.variant);
+const variantObj = (): Variant | undefined => (state.cv.variants || []).find((v) => v.id === state.variant);
 
-function resolved() {
+/** A block as the current document shows it: variant overrides applied, hidden blocks flagged. */
+type ShownItem = Item & { _hidden?: boolean };
+type ShownSection = Omit<Section, "items"> & { items: ShownItem[]; _hidden?: boolean };
+interface Shown { profile: Cv["profile"]; theme: string; font: string; options: Options; sections: ShownSection[] }
+
+function resolved(): Shown {
   const cv = state.cv, v = variantObj();
   if (!v) return { profile: cv.profile, theme: cv.theme, font: cv.font || "theme", options: cv.options || {}, sections: cv.sections };
   const hidden = new Set(v.hidden || []), ov = v.overrides || {};
@@ -43,7 +77,7 @@ function resolved() {
       items: s.items.map((i) => ({ ...i, ...(ov[i.id] || {}), _hidden: hidden.has(i.id) })) })),
   };
 }
-const overridden = (id, field) => !!variantObj()?.overrides?.[id] && field in variantObj().overrides[id];
+const overridden = (id: string, field: string) => { const o = variantObj()?.overrides?.[id]; return !!o && field in o; };
 
 /** After any change: reload data, refresh preview; re-render the editor only when asked. */
 async function refresh({ editor = true } = {}) {
@@ -55,22 +89,22 @@ async function refresh({ editor = true } = {}) {
   if (state.variant && !editor) renderMatch();
 }
 
-async function act(name, input, opts) {
+async function act(name: string, input: Record<string, unknown>, opts?: { editor?: boolean }) {
   try {
     await api(name, input);
     await refresh(opts);
   } catch (e) {
-    toast(e.message);
+    toast((e as Error).message);
   }
 }
 
-function toast(msg) {
+function toast(msg: string) {
   addMsg("err", msg);
   $("#chat").hidden = false;
 }
 
 // ---------- topbar ----------
-function setVariant(id) {
+function setVariant(id: string) {
   state.variant = id || "";
   store.set("cvder.variant", state.variant || null);
 }
@@ -89,32 +123,32 @@ function renderTopbar() {
   const tweaks = Object.keys(resolved().options).length;
   $("#styleBtn").textContent = tweaks ? `Style · ${tweaks}` : "Style";
   if (!$("#stylePanel").hidden) renderStyle();
-  $("#chatScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
+  $("#chatScope").textContent = `· ${variantObj()?.name ?? "master CV"}`;
 }
 
 
-$("#themes").onchange = (e) => act("set_theme", { theme: e.target.value, variant: state.variant || undefined }, { editor: false });
-$("#font").onchange = (e) => act("set_font", { font: e.target.value, variant: state.variant || undefined }, { editor: false });
+$("#themes").onchange = (e) => act("set_theme", { theme: tgt(e).value, variant: state.variant || undefined }, { editor: false });
+$("#font").onchange = (e) => act("set_font", { font: tgt(e).value, variant: state.variant || undefined }, { editor: false });
 
 // ---------- style sidebar ----------
-const OPT_LABEL = { theme: "Theme", s: "S", m: "M", l: "L", xl: "XL" };
+const OPT_LABEL: Record<string, string> = { theme: "Theme", s: "S", m: "M", l: "L", xl: "XL" };
 // WCAG contrast of a #rrggbb color on white paper (same formula as the server).
-function contrastOnWhite(hex) {
-  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+function contrastOnWhite(hex: string): number {
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
 }
-const baseThemeOf = (id) => (state.themes.includes(id) ? id : state.customThemes.find((t) => t.id === id)?.base || "classic");
+const baseThemeOf = (id: string) => (state.themes.includes(id) ? id : state.customThemes.find((t) => t.id === id)?.base || "classic");
 
 // What the theme does for each slider, read from the rendered preview (so a dimmed slider shows the real value).
-const SLIDER_FALLBACK = { size: 10.5, leading: 1.45, nameSize: 2.1, h2Size: 1.05, secGap: 16, titleGap: 6, itemGap: 10, bulletGap: 1, marginY: 15, marginX: 17 };
-function themeValues() {
+const SLIDER_FALLBACK: Record<string, number> = { size: 10.5, leading: 1.45, nameSize: 2.1, h2Size: 1.05, secGap: 16, titleGap: 6, itemGap: 10, bulletGap: 1, marginY: 15, marginX: 17 };
+function themeValues(): Record<string, number> {
   const out = { ...SLIDER_FALLBACK };
   try {
-    const doc = preview.contentDocument, win = preview.contentWindow;
-    const cs = (sel) => { const el = doc.querySelector(sel); return el && win.getComputedStyle(el); };
-    const px = (v) => parseFloat(v) || 0;
-    const body = cs("body"), bodyPx = px(body.fontSize);
+    const doc = preview.contentDocument!, win = preview.contentWindow!;
+    const cs = (sel: string) => { const el = doc.querySelector(sel); return el && win.getComputedStyle(el); };
+    const px = (v: string) => parseFloat(v) || 0;
+    const body = cs("body")!, bodyPx = px(body.fontSize);
     out.size = +(bodyPx * 0.75).toFixed(1);
     if (body.lineHeight !== "normal") out.leading = +(px(body.lineHeight) / bodyPx).toFixed(2);
     const h1 = cs("h1"), h1Parent = doc.querySelector("h1")?.parentElement;
@@ -122,7 +156,7 @@ function themeValues() {
     const h2el = doc.querySelector(".col-main h2, .sec h2");
     if (h2el) {
       const h2 = win.getComputedStyle(h2el);
-      out.h2Size = +(px(h2.fontSize) / px(win.getComputedStyle(h2el.parentElement).fontSize)).toFixed(2);
+      out.h2Size = +(px(h2.fontSize) / px(win.getComputedStyle(h2el.parentElement!).fontSize)).toFixed(2);
       out.titleGap = Math.round(px(h2.marginBottom));
     }
     const secs = doc.querySelectorAll(".sec");
@@ -130,7 +164,7 @@ function themeValues() {
     const item = cs(".sec-experience .item") || cs(".item"); if (item) out.itemGap = Math.round(px(item.marginBottom));
     const li = cs("li"); if (li) out.bulletGap = px(li.marginTop);
     const page = cs(".pagedjs_page");
-    const mm = (v) => (v.trim().endsWith("px") ? px(v) / 3.7795 : px(v));
+    const mm = (v: string) => (v.trim().endsWith("px") ? px(v) / 3.7795 : px(v));
     if (page) {
       const t = page.getPropertyValue("--pagedjs-margin-top"), rgt = page.getPropertyValue("--pagedjs-margin-right");
       if (t) out.marginY = Math.round(mm(t));
@@ -139,19 +173,20 @@ function themeValues() {
   } catch {}
   return out;
 }
-const fmt = (o, v) => `${+(+v).toFixed(o.step < 0.1 ? 2 : o.step < 1 ? 1 : 0)}${o.unit}`;
+const fmt = (o: OptionDef, v: string | number) => { const step = o.step ?? 1; return `${+(+v).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}${o.unit ?? ""}`; };
 
 function renderStyle() {
   if (!state.cv) return;
-  const r = resolved(), opts = r.options || {};
-  const palette = state.palettes[baseThemeOf(r.theme)] || {};
+  const r = resolved(), opts: Options = r.options || {};
+  const palette: Partial<Palette> = state.palettes[baseThemeOf(r.theme)] || {};
   const themeVals = themeValues();
-  $("#styleScope").textContent = variantObj() ? `· ${variantObj().name}` : "· master CV";
-  const control = (k, o) => {
+  $("#styleScope").textContent = `· ${variantObj()?.name ?? "master CV"}`;
+  const control = (k: string, o: OptionDef) => {
     if (o.values === "color") {
-      const swatches = palette[k] || [];
-      const cur = opts[k] || swatches[0] || "#1d1d1f";
-      const min = state.minContrast[k], ratio = opts[k] ? contrastOnWhite(opts[k]) : null;
+      const swatches: string[] = palette[k as keyof Palette] || [];
+      const val = typeof opts[k] === "string" ? (opts[k] as string) : "";
+      const cur = val || swatches[0] || "#1d1d1f";
+      const min = state.minContrast[k], ratio = val ? contrastOnWhite(val) : null;
       const warn = min && ratio && ratio < min
         ? `<div class="contrast-warn">Too light for print: ${ratio.toFixed(1)}:1, aim for ${min}:1</div>` : "";
       return `<div class="opt"><span>${o.label}</span><div class="color-row">
@@ -160,20 +195,21 @@ function renderStyle() {
         <div class="seg"><button data-opt="${k}" data-val="theme" class="${opts[k] ? "" : "on"}">Theme</button></div></div>${warn}</div>`;
     }
     if (o.values === "number") {
-      const set = opts[k] != null, v = set ? opts[k] : Math.min(o.max, Math.max(o.min, themeVals[k] ?? o.min));
+      const lo = o.min ?? 0, hi = o.max ?? 100;
+      const set = opts[k] != null, v = set ? opts[k] : Math.min(hi, Math.max(lo, themeVals[k] ?? lo));
       return `<div class="opt slider${set ? "" : " theme"}" title="${set ? "" : "Theme value: drag to change"}"><span>${o.label}</span>
         <input type="range" data-range="${k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}">
         <output>${fmt(o, v)}</output>
         <button class="ghost reset" data-opt="${k}" data-val="theme" title="Back to the theme's value">Theme</button></div>`;
     }
     const cur = opts[k] || "theme";
-    return `<div class="opt"><span>${o.label}</span><div class="seg">${o.values.map((v) =>
+    return `<div class="opt"><span>${o.label}</span><div class="seg">${(o.values as string[]).map((v) =>
       `<button data-opt="${k}" data-val="${v}" class="${v === cur ? "on" : ""}">${OPT_LABEL[v] || v}</button>`).join("")}</div></div>`;
   };
-  const groups = {};
-  for (const [k, o] of Object.entries(state.options)) if (o.ui !== false) (groups[o.group] ||= []).push([k, o]);
+  const groups: Record<string, [string, OptionDef][]> = {};
+  for (const [k, o] of Object.entries(state.options)) if (o.ui !== false) (groups[o.group || "Other"] ||= []).push([k, o]);
   // Density: presets that set the spacing sliders at once.
-  const densityOn = (d) => Object.entries(state.density[d] || {}).every(([k, v]) => opts[k] === v);
+  const densityOn = (d: string) => Object.entries(state.density[d] || {}).every(([k, v]) => opts[k] === v);
   const presets = Object.keys(state.density || {});
   const densitySeg = presets.length
     ? `<div class="seg" title="Presets for size, spacing and margins">${["theme", ...presets].map((d) =>
@@ -184,13 +220,13 @@ function renderStyle() {
   $("#themeDelete").hidden = !custom;
   $("#themeSave").textContent = custom ? `Update “${custom.name}”` : "Save as theme…";
 }
-const setStyle = (options, extra = {}) => act("set_style", { options, variant: state.variant || undefined, ...extra }, { editor: false });
+const setStyle = (options: Record<string, string | number>, extra: Record<string, unknown> = {}) => act("set_style", { options, variant: state.variant || undefined, ...extra }, { editor: false });
 
 // While a slider moves, the preview updates at once (CSS only); on release the value is saved and the
 // CV re-rendered, so page breaks are recalculated. Margins only show after release.
-function liveCss(k, v) {
+function liveCss(k: string, v: string): string {
   const B = "body:not(#_)";
-  return {
+  const rules: Record<string, string> = {
     size: `${B} { --size: ${v}pt !important; } ${B} .col-side { font-size: ${v}pt !important; }`,
     leading: `${B}, ${B} .col-side { line-height: ${v} !important; }`,
     nameSize: `${B} h1 { font-size: ${v}em !important; }`,
@@ -199,16 +235,17 @@ function liveCss(k, v) {
     itemGap: `${B} { --item-gap: ${v}px !important; }`,
     titleGap: `${B} h2 { margin-bottom: ${v}px !important; }`,
     bulletGap: `${B} li { margin-top: ${v}px !important; margin-bottom: ${v}px !important; }`,
-  }[k] || "";
+  };
+  return rules[k] || "";
 }
-const liveVals = {};
+const liveVals: Record<string, string> = {};
 $("#styleOptions").addEventListener("input", (e) => {
-  const k = e.target.dataset.range;
+  const k = tgt(e).dataset.range;
   if (!k) return;
   const o = state.options[k];
-  e.target.closest(".slider").classList.remove("theme");
-  e.target.nextElementSibling.textContent = fmt(o, e.target.value);
-  liveVals[k] = e.target.value;
+  tgt(e).closest<HTMLElement>(".slider")?.classList.remove("theme");
+  tgt(e).nextElementSibling!.textContent = fmt(o, tgt(e).value);
+  liveVals[k] = tgt(e).value;
   const doc = preview.contentDocument;
   if (!doc) return;
   let st = doc.getElementById("cvder-live");
@@ -216,28 +253,29 @@ $("#styleOptions").addEventListener("input", (e) => {
   st.textContent = Object.entries(liveVals).map(([kk, vv]) => liveCss(kk, vv)).join("\n");
 });
 $("#styleOptions").addEventListener("change", (e) => {
-  if (e.target.dataset.color) setStyle({ [e.target.dataset.color]: e.target.value });
-  if (e.target.dataset.range) {
-    const k = e.target.dataset.range;
+  const color = tgt(e).dataset.color;
+  if (color) setStyle({ [color]: tgt(e).value });
+  if (tgt(e).dataset.range) {
+    const k = tgt(e).dataset.range!;
     delete liveVals[k];
-    setStyle({ [k]: Number(e.target.value) });
+    setStyle({ [k]: Number(tgt(e).value) });
   }
 });
 $("#styleOptions").addEventListener("click", (e) => {
-  const d = e.target.closest("[data-density]");
+  const d = tgt(e).closest<HTMLElement>("[data-density]");
   if (d) {
     const keys = [...new Set(Object.values(state.density).flatMap(Object.keys))];
-    const preset = state.density[d.dataset.density] || {};
+    const preset = state.density[d.dataset.density!] || {};
     return setStyle({ density: "theme", ...Object.fromEntries(keys.map((k) => [k, preset[k] ?? "theme"])) });
   }
-  const b = e.target.closest("[data-opt]");
-  if (b) setStyle({ [b.dataset.opt]: b.dataset.val });
+  const b = tgt(e).closest<HTMLElement>("[data-opt]");
+  if (b) setStyle({ [b.dataset.opt!]: b.dataset.val! });
 });
 $("#styleReset").onclick = () => setStyle({}, { reset: true });
 
 // The Style sidebar takes the chat's place on the right; closing it brings the chat back if it was open.
 let chatWasOpen = false;
-function openStyle(open) {
+function openStyle(open: boolean) {
   const panel = $("#stylePanel"), chat = $("#chat");
   if (open === !panel.hidden) return;
   if (open) { chatWasOpen = !chat.hidden; chat.hidden = true; panel.hidden = false; renderStyle(); }
@@ -246,10 +284,10 @@ function openStyle(open) {
   try { localStorage.setItem("cvder.style", open ? "1" : ""); } catch {}
   setTimeout(fitPreview, 0);
 }
-$("#styleBtn").onclick = () => openStyle($("#stylePanel").hidden);
+$("#styleBtn").onclick = () => openStyle($("#stylePanel").hidden === true);
 $("#styleClose").onclick = () => openStyle(false);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("#stylePanel").hidden && !e.target.closest("input, textarea, select, dialog")) openStyle(false);
+  if (e.key === "Escape" && !$("#stylePanel").hidden && !tgt(e).closest<HTMLElement>("input, textarea, select, dialog")) openStyle(false);
 });
 const themeSaveBtn = $("#themeSave");
 themeSaveBtn.onclick = async () => {
@@ -264,7 +302,7 @@ themeSaveBtn.onclick = async () => {
     if (e.key === "Enter" && input.value.trim()) { input.replaceWith(themeSaveBtn); saveTheme(input.value.trim()); }
   };
 };
-async function saveTheme(name) {
+async function saveTheme(name: string) {
   await act("save_theme", { name, variant: state.variant || undefined }, { editor: false });
   showToast(`Saved theme “${name}”. It's in the Theme list under “Yours”.`);
 }
@@ -274,10 +312,11 @@ $("#themeDelete").onclick = async () => {
 };
 
 // ---------- terms: autocomplete, spelling, job match ----------
-let TERMS = { roles: [], skills: [] };
+interface Skill { name: string; category?: string; aliases?: string[]; strictAliases?: string[] }
+let TERMS: { roles: string[]; skills: Skill[] } = { roles: [], skills: [] };
 fetch("/api/terms").then((r) => r.json()).then((t) => (TERMS = t)).catch(() => {});
 
-function acKind(scope, id, field) {
+function acKind(scope: string, id: string, field: string): string {
   if (scope === "profile" && field === "title") return "roles";
   if (scope !== "item") return "";
   const sec = state.cv.sections.find((s) => s.items.some((i) => i.id === id));
@@ -285,28 +324,29 @@ function acKind(scope, id, field) {
   if (sec?.type === "skills" && field === "text") return "skills";
   return "";
 }
-function canonical(token) {
+function canonical(token: string): string {
   const t = token.trim(), low = t.toLowerCase();
   const s = TERMS.skills.find((s) => s.name.toLowerCase() === low || (s.aliases || []).some((a) => a.toLowerCase() === low) || (s.strictAliases || []).includes(t));
   return s ? s.name : t;
 }
-const normalizeList = (v) => v.split(",").map((x) => x.trim()).filter(Boolean).map(canonical).join(", ");
+const normalizeList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean).map(canonical).join(", ");
 
 const acBox = document.createElement("div");
 acBox.className = "ac";
 acBox.hidden = true;
 document.body.appendChild(acBox);
-let acInput = null, acItems = [], acIndex = 0;
+interface Suggestion { label: string; hint?: string; keys: string[] }
+let acInput: HTMLInputElement | null = null, acItems: Suggestion[] = [], acIndex = 0;
 
-function acSuggest(el) {
+function acSuggest(el: HTMLInputElement): Suggestion[] {
   const list = el.dataset.ac === "skills";
-  const token = (list ? el.value.split(",").pop() : el.value).trim().toLowerCase();
+  const token = ((list ? el.value.split(",").pop() : el.value) || "").trim().toLowerCase();
   if (token.length < 1) return [];
-  const pool = list
+  const pool: Suggestion[] = list
     ? TERMS.skills.map((s) => ({ label: s.name, hint: s.category, keys: [s.name, ...(s.aliases || []), ...(s.strictAliases || [])] }))
     : TERMS.roles.map((r) => ({ label: r, keys: [r] }));
   const taken = new Set(list ? el.value.split(",").slice(0, -1).map((x) => x.trim().toLowerCase()) : []);
-  const score = (o) => {
+  const score = (o: Suggestion) => {
     if (taken.has(o.label.toLowerCase())) return -1;
     const ks = o.keys.map((k) => k.toLowerCase());
     if (ks.some((k) => k === token)) return 3;
@@ -314,20 +354,20 @@ function acSuggest(el) {
     if (ks.some((k) => k.split(/[\s./-]+/).some((w) => w.startsWith(token)))) return 1;
     return -1;
   };
-  return pool.map((o) => [score(o), o]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length).slice(0, 8).map(([, o]) => o);
+  return pool.map((o): [number, Suggestion] => [score(o), o]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length).slice(0, 8).map(([, o]) => o);
 }
-function acShow(el) {
+function acShow(el: HTMLInputElement) {
   acInput = el;
   acItems = acSuggest(el);
   acIndex = 0;
-  if (!acItems.length || (acItems.length === 1 && acItems[0].label === el.value.split(",").pop().trim())) return acHide();
+  if (!acItems.length || (acItems.length === 1 && acItems[0].label === (el.value.split(",").pop() || "").trim())) return acHide();
   acBox.innerHTML = acItems.map((o, i) => `<div class="ac-item ${i === 0 ? "on" : ""}" data-i="${i}">${esc(o.label)}${o.hint ? `<span>${esc(o.hint)}</span>` : ""}</div>`).join("");
   const r = el.getBoundingClientRect();
   Object.assign(acBox.style, { left: r.left + "px", top: r.bottom + 4 + "px", minWidth: Math.max(200, r.width) + "px" });
   acBox.hidden = false;
 }
 function acHide() { acBox.hidden = true; acItems = []; }
-function acPick(i) {
+function acPick(i: number) {
   const o = acItems[i], el = acInput;
   if (!o || !el) return;
   if (el.dataset.ac === "skills") {
@@ -338,9 +378,9 @@ function acPick(i) {
   acHide();
   el.focus();
 }
-$("#editor").addEventListener("input", (e) => { if (e.target.dataset.ac) acShow(e.target); });
+$("#editor").addEventListener("input", (e) => { if (tgt(e).dataset.ac) acShow(tgt(e)); });
 $("#editor").addEventListener("keydown", (e) => {
-  if (acBox.hidden || e.target !== acInput) return;
+  if (acBox.hidden || tgt(e) !== acInput) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     acIndex = (acIndex + (e.key === "ArrowDown" ? 1 : acItems.length - 1)) % acItems.length;
@@ -349,11 +389,11 @@ $("#editor").addEventListener("keydown", (e) => {
   else if (e.key === "Escape") acHide();
 }, true);
 $("#editor").addEventListener("focusout", (e) => {
-  if (e.target === acInput) setTimeout(acHide, 150);
-  if (e.target.dataset?.ac === "skills") e.target.value = normalizeList(e.target.value.replace(/,\s*$/, ""));
+  if (tgt(e) === acInput) setTimeout(acHide, 150);
+  if (tgt(e).dataset?.ac === "skills") tgt(e).value = normalizeList(tgt(e).value.replace(/,\s*$/, ""));
 });
 acBox.addEventListener("mousedown", (e) => {
-  const it = e.target.closest(".ac-item");
+  const it = tgt(e).closest<HTMLElement>(".ac-item");
   if (it) { e.preventDefault(); acPick(Number(it.dataset.i)); }
 });
 $("#editor").addEventListener("scroll", acHide);
@@ -366,7 +406,7 @@ async function renderMatch() {
     if (m.error) return;
     if (!variantObj()?.jobAd) { box.innerHTML = `<span class="muted">Add the job ad (Job ad button) to see the job match.</span>`; return; }
     if (!m.total) { box.innerHTML = `<span class="muted">Job match: no known skills found in the ad.</span>`; return; }
-    const chips = (list, cls) => list.map((n) => `<span class="chip ${cls}">${esc(n)}</span>`).join("");
+    const chips = (list: string[], cls: string) => list.map((n) => `<span class="chip ${cls}">${esc(n)}</span>`).join("");
     box.innerHTML = `<div class="match-head"><strong>Job match ${m.score}%</strong><span class="muted">${m.have.length} of ${m.total} skills from the ad</span></div>
       <div class="bar"><i style="width:${m.score}%"></i></div>
       ${m.missing.length ? `<div class="chips"><span class="muted">Missing:</span>${chips(m.missing, "miss")}</div>` : ""}
@@ -375,7 +415,7 @@ async function renderMatch() {
 }
 
 // ---------- editor ----------
-function field(label, scope, id, name, value, { area = false, full = false, rows = 3, placeholder = "" } = {}) {
+function field(label: string, scope: string, id: string, name: string, value: unknown, { area = false, full = false, rows = 3, placeholder = "" } = {}): string {
   const cls = ["f", full && "full", scope !== "section" && overridden(scope === "profile" ? "profile" : id, name) && "overridden"].filter(Boolean).join(" ");
   const ac = acKind(scope, id, name);
   const attrs = `data-scope="${scope}" data-id="${esc(id)}" data-field="${name}" placeholder="${esc(placeholder)}"${ac ? ` data-ac="${ac}" autocomplete="off"` : ""}`;
@@ -383,11 +423,11 @@ function field(label, scope, id, name, value, { area = false, full = false, rows
   return `<label class="${cls}">${label}${control}</label>`;
 }
 
-function itemCard(sec, it) {
+function itemCard(sec: ShownSection, it: ShownItem): string {
   const v = !!state.variant;
   const buttons = `
     ${v ? `<button class="icon" data-act="toggle-hide" data-id="${it.id}" title="${it._hidden ? "Show in this version" : "Hide in this version"}">${it._hidden ? "◌" : "◉"}</button>` : ""}
-    ${v && variantObj().overrides?.[it.id] ? `<button class="icon" data-act="reset" data-id="${it.id}" title="Restore the master CV text">↺</button>` : ""}
+    ${v && variantObj()?.overrides?.[it.id] ? `<button class="icon" data-act="reset" data-id="${it.id}" title="Restore the master CV text">↺</button>` : ""}
     <button class="icon" data-act="focus" data-id="${it.id}" title="Make it the AI chat topic">✦</button>
     ${v ? "" : `<button class="icon" data-act="del-item" data-id="${it.id}" title="Delete">✕</button>`}`;
   let body;
@@ -447,14 +487,14 @@ function renderEditor() {
   if (v) renderMatch();
 }
 
-const parseValue = (field, value) =>
+const parseValue = (field: string, value: string): string | string[] =>
   field === "bullets" ? value.split("\n").map((s) => s.trim()).filter(Boolean)
   : field === "links" ? value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
   : value;
 
 $("#editor").addEventListener("change", async (e) => {
-  const el = e.target, { scope, id, field } = el.dataset;
-  if (!scope) return;
+  const el = tgt(e), { scope, id, field } = el.dataset;
+  if (!scope || !field) return;
   if (el.dataset.ac === "skills") el.value = normalizeList(el.value);
   const value = parseValue(field, el.value);
   const variant = state.variant || undefined;
@@ -465,11 +505,11 @@ $("#editor").addEventListener("change", async (e) => {
 });
 
 $("#editor").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-act]");
+  const b = tgt(e).closest<HTMLElement>("[data-act]");
   if (!b) return;
   const id = b.dataset.id, variant = state.variant || undefined;
   switch (b.dataset.act) {
-    case "focus": return setFocus(id);
+    case "focus": return setFocus(id!);
     case "add-item": return act("add_item", { section: id, fields: { title: "", bullets: [] }, index: 0 });
     case "del-item": if (confirmDelete(b)) return act("delete_item", { item: id }); return;
     case "del-section": if (confirmDelete(b)) return act("delete_section", { section: id }); return;
@@ -479,7 +519,7 @@ $("#editor").addEventListener("click", async (e) => {
     }
     case "sec-up": return act("move", { id, index: Number(b.dataset.index) - 1 });
     case "sec-down": return act("move", { id, index: Number(b.dataset.index) + 1 });
-    case "toggle-hide": return act("set_hidden", { variant, ids: [id], hidden: !(variantObj().hidden || []).includes(id) });
+    case "toggle-hide": return act("set_hidden", { variant, ids: [id], hidden: !(variantObj()?.hidden || []).includes(id!) });
     case "reset": return act("reset_override", { variant, id });
     case "tailor": return tailor();
     case "doc-new": return openVariantDialog();
@@ -494,7 +534,7 @@ $("#editor").addEventListener("click", async (e) => {
 });
 
 // Two-click delete instead of a blocking confirm() dialog.
-function confirmDelete(btn) {
+function confirmDelete(btn: HTMLElement): boolean {
   if (btn.dataset.armed) return true;
   btn.dataset.armed = "1";
   const old = btn.textContent;
@@ -505,12 +545,13 @@ function confirmDelete(btn) {
 }
 
 // Drag and drop items (also between sections).
-let dragId = null;
+let dragId: string | null = null;
 $("#editor").addEventListener("dragstart", (e) => {
-  const card = e.target.closest(".item-card");
+  const card = tgt(e).closest<HTMLElement>(".item-card");
   if (!card) return;
-  dragId = card.dataset.item;
+  dragId = card.dataset.item || null;
   card.classList.add("dragging");
+  if (!e.dataTransfer) return;
   e.dataTransfer.effectAllowed = "move";
   e.dataTransfer.setDragImage(card, 10, 10);
 });
@@ -520,7 +561,7 @@ $("#editor").addEventListener("dragend", () => {
 });
 $("#editor").addEventListener("dragover", (e) => {
   if (!dragId) return;
-  const list = e.target.closest("[data-items]");
+  const list = tgt(e).closest<HTMLElement>("[data-items]");
   if (!list) return;
   e.preventDefault();
   document.querySelectorAll(".drop-before").forEach((el) => el.classList.remove("drop-before"));
@@ -528,15 +569,15 @@ $("#editor").addEventListener("dragover", (e) => {
   if (before) before.classList.add("drop-before");
 });
 $("#editor").addEventListener("drop", (e) => {
-  const list = e.target.closest("[data-items]");
+  const list = tgt(e).closest<HTMLElement>("[data-items]");
   if (!dragId || !list) return;
   e.preventDefault();
-  const cards = [...list.querySelectorAll(".item-card")].filter((c) => c.dataset.item !== dragId);
+  const cards = [...list.querySelectorAll<HTMLElement>(".item-card")].filter((c) => c.dataset.item !== dragId);
   const before = dropTarget(list, e.clientY);
-  const index = before ? cards.indexOf(before) : cards.length;
+  const index = before ? cards.indexOf(before as HTMLElement) : cards.length;
   act("move", { id: dragId, index, section: list.dataset.items });
 });
-function dropTarget(list, y) {
+function dropTarget(list: HTMLElement, y: number): Element | undefined {
   return [...list.querySelectorAll(".item-card:not(.dragging)")].find((c) => {
     const r = c.getBoundingClientRect();
     return y < r.top + r.height / 2;
@@ -544,13 +585,13 @@ function dropTarget(list, y) {
 }
 
 // ---------- preview ----------
-const preview = $("#preview");
+const preview = $<HTMLIFrameElement>("#preview");
 function reloadPreview() {
   let scroll = 0;
-  try { scroll = preview.contentWindow.scrollY; } catch {}
+  try { scroll = preview.contentWindow?.scrollY ?? 0; } catch {}
   preview.onload = () => {
-    const doc = preview.contentDocument;
-    preview.contentWindow.scrollTo(0, scroll);
+    const doc = preview.contentDocument!;
+    preview.contentWindow!.scrollTo(0, scroll);
     const st = doc.createElement("style");
     st.textContent = "@media screen{[data-id]{cursor:pointer}[data-id]:hover{outline:1px dashed #d9502f;outline-offset:3px}.cvder-focus{outline:2px solid #d9502f!important;outline-offset:2px}" +
       "[data-f]:hover{background:rgba(217,80,47,.08);cursor:text}[contenteditable]{outline:2px solid #d9502f!important;outline-offset:2px;background:#fff8f5!important;cursor:text;-webkit-user-modify:read-write-plaintext-only}}";
@@ -558,12 +599,12 @@ function reloadPreview() {
     fitPreview();
     markPreviewFocus();
     doc.addEventListener("click", (e) => {
-      if (e.target.closest("[contenteditable]")) return;
-      const el = e.target.closest("[data-id]");
-      if (el) setFocus(el.dataset.id);
+      if (tgt(e).closest<HTMLElement>("[contenteditable]")) return;
+      const el = tgt(e).closest<HTMLElement>("[data-id]");
+      if (el) setFocus(el.dataset.id!);
     });
     doc.addEventListener("dblclick", (e) => {
-      const el = e.target.closest("[data-f]");
+      const el = tgt(e).closest<HTMLElement>("[data-f]");
       if (el && !state.compare) editInPreview(el);
     });
   };
@@ -575,24 +616,24 @@ function reloadPreview() {
 }
 // Edit text right on the page: double-click a piece of text, type, Enter (or click away) saves it through
 // the same tools as the form on the left, Esc cancels. In a variant the edit is an override for that variant.
-function editInPreview(el) {
+function editInPreview(el: HTMLElement) {
   if (el.isContentEditable) return;
-  const [scope, id, field, index] = el.dataset.f.split(":");
+  const [scope, id, field, index] = (el.dataset.f || "").split(":");
   const before = el.textContent;
   el.setAttribute("contenteditable", "plaintext-only");
   el.focus();
   const doc = el.ownerDocument, range = doc.createRange();
   range.selectNodeContents(el);
-  doc.getSelection().removeAllRanges();
-  doc.getSelection().addRange(range);
+  doc.getSelection()?.removeAllRanges();
+  doc.getSelection()?.addRange(range);
   let done = false;
-  const finish = async (save) => {
+  const finish = async (save: boolean) => {
     if (done) return;
     done = true;
     el.removeAttribute("contenteditable");
     el.removeEventListener("keydown", onKey);
-    const value = el.textContent.replace(/\s+/g, " ").trim();
-    if (!save || value === before.trim()) { el.textContent = before; return; }
+    const value = (el.textContent || "").replace(/\s+/g, " ").trim();
+    if (!save || value === (before || "").trim()) { el.textContent = before; return; }
     const variant = state.variant || undefined;
     const r = resolved();
     if (scope === "section") return act("update_section", { section: id, title: value, variant });
@@ -614,7 +655,7 @@ function editInPreview(el) {
       return act("update_item", { item: id, fields: { [field]: value }, variant });
     }
   };
-  const onKey = (e) => {
+  const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el.blur(); }
     if (e.key === "Escape") { e.preventDefault(); finish(false); el.blur(); }
   };
@@ -627,8 +668,8 @@ function editInPreview(el) {
 function fitPreview() {
   const doc = preview.contentDocument, page = doc?.querySelector(".pagedjs_pages") || doc?.querySelector("html:not(.paged) .page");
   if (!page) return;
-  let st = doc.getElementById("cvder-fit");
-  if (!st) { st = doc.createElement("style"); st.id = "cvder-fit"; doc.head.appendChild(st); }
+  let st = doc!.getElementById("cvder-fit");
+  if (!st) { st = doc!.createElement("style"); st.id = "cvder-fit"; doc!.head.appendChild(st); }
   const pageW = 794 + 48; // 210mm at 96dpi + breathing room
   const z = Math.min(1, preview.clientWidth / pageW);
   st.textContent = `@media screen { .pagedjs_pages, html:not(.paged) .page { zoom: ${z.toFixed(3)}; } }`;
@@ -652,7 +693,7 @@ window.addEventListener("message", (e) => {
 });
 
 $("#pdfBtn").onclick = () => exportPdf({});
-async function exportPdf({ compare } = {}) {
+async function exportPdf({ compare }: { compare?: string } = {}) {
   const btn = $("#pdfBtn");
   btn.disabled = true;
   btn.textContent = "Exporting…";
@@ -662,16 +703,16 @@ async function exportPdf({ compare } = {}) {
     if (!r.ok) throw new Error(data.error);
     showToast(`Saved ${data.name}${data.pages ? ` (${data.pages} page${data.pages === 1 ? "" : "s"})` : ""}`, "Show in Finder", () => reveal(data.file));
   } catch (e) {
-    showToast(e.message + " Opening the print dialog instead.");
-    preview.contentWindow.print();
+    showToast((e as Error).message + " Opening the print dialog instead.");
+    preview.contentWindow?.print();
   } finally {
     btn.disabled = false;
     btn.textContent = "Export PDF";
   }
 };
 
-let toastTimer;
-function showToast(text, action, onAction) {
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function showToast(text: string, action?: string, onAction?: () => void) {
   $("#toastText").textContent = text;
   $("#toastAction").hidden = !action;
   $("#toastAction").textContent = action || "";
@@ -681,10 +722,10 @@ function showToast(text, action, onAction) {
   toastTimer = setTimeout(() => ($("#toast").hidden = true), 8000);
 }
 $("#toastClose").onclick = () => ($("#toast").hidden = true);
-const reveal = (file) => fetch("/api/reveal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file }) });
+const reveal = (file?: string) => fetch("/api/reveal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file }) });
 
 // ---------- focus (selection as chat topic) ----------
-function labelFor(id) {
+function labelFor(id: string): string {
   if (id === "profile") return "Header";
   for (const s of resolved().sections) {
     if (s.id === id) return `Section: ${s.title}`;
@@ -693,7 +734,7 @@ function labelFor(id) {
   }
   return id;
 }
-function setFocus(id) {
+function setFocus(id: string | null) {
   state.focus = id ? { id, label: labelFor(id) } : null;
   $("#focusChip").hidden = !state.focus;
   $("#focusLabel").textContent = state.focus ? "Topic: " + state.focus.label : "";
@@ -711,7 +752,7 @@ function setFocus(id) {
 $("#focusClear").onclick = () => setFocus(null);
 
 // ---------- chat ----------
-function addMsg(kind, text, focusLabel) {
+function addMsg(kind: string, text: string, focusLabel?: string): HTMLElement {
   const div = document.createElement("div");
   div.className = "msg " + kind;
   if (focusLabel) {
@@ -729,9 +770,10 @@ function addMsg(kind, text, focusLabel) {
 // The chat is a proxy: messages go to your Claude Code terminal session (/cv-listen),
 // which answers with the chat_reply MCP tool. We poll for new messages.
 const chatState = { lastId: 0, status: { connected: false, busy: false }, unanswered: false };
-let statusLine = null;
+let statusLine: HTMLElement | null = null;
+interface ChatMsg { id: number; role: "user" | "claude"; text: string; display?: string; variant?: string | null; focus?: { label?: string } | null }
 
-async function sendChat(message) {
+async function sendChat(message: string) {
   if (!message.trim()) return;
   try {
     const r = await fetch("/api/chat", {
@@ -743,17 +785,17 @@ async function sendChat(message) {
     if (!r.ok) return addMsg("err", data.error);
     await pollChat();
   } catch (e) {
-    addMsg("err", e.message);
+    addMsg("err", (e as Error).message);
   }
 }
 
-function focusLabelOf(m) {
+function focusLabelOf(m: ChatMsg): string {
   return m.focus?.label || (m.variant ? "" : "");
 }
 
 async function pollChat() {
   const r = await fetch(`/api/chat?after=${chatState.lastId}`);
-  const { messages, status } = await r.json();
+  const { messages, status }: { messages: ChatMsg[]; status: { connected: boolean; busy: boolean } } = await r.json();
   for (const m of messages) {
     statusLine?.remove();
     statusLine = null;
@@ -786,7 +828,7 @@ $("#termOpen").onclick = async () => {
     else if (data.already) addMsg("sys", "A terminal session is already listening.");
     else addMsg("sys", `Opened a "cvder" tab in ${data.app} with a Claude Code session (/cv-listen). The first time, approve the cvder MCP server and the listener command.`);
   } catch (e) {
-    addMsg("err", e.message);
+    addMsg("err", (e as Error).message);
   } finally {
     $("#termOpen").disabled = false;
   }
@@ -801,7 +843,7 @@ $("#chatForm").onsubmit = (e) => {
 $("#chatInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    $("#chatForm").requestSubmit();
+    $<HTMLFormElement>("#chatForm").requestSubmit();
   }
 });
 $("#chatReset").onclick = async () => {
@@ -815,13 +857,13 @@ $("#chatReset").onclick = async () => {
 // Light / dark / system appearance for the app (the CV itself always stays as printed).
 const MODES = ["system", "light", "dark"];
 // Same-size SVG icons (text glyphs like ☀ ☾ ◐ have different heights and made the top bar jump).
-const svg = (body) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
-const MODE_ICON = {
+const svg = (body: string) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+const MODE_ICON: Record<string, string> = {
   system: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/>'),
   light: svg('<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>'),
   dark: svg('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
 };
-function applyMode(mode) {
+function applyMode(mode: string) {
   if (mode === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = mode;
   $("#modeToggle").innerHTML = MODE_ICON[mode];
@@ -829,7 +871,7 @@ function applyMode(mode) {
   store.set("cvder.mode", mode === "system" ? null : mode);
 }
 const urlMode = new URLSearchParams(location.search).get("mode");
-applyMode(MODES.includes(urlMode) ? urlMode : store.get("cvder.mode") || "system");
+applyMode(urlMode && MODES.includes(urlMode) ? urlMode : store.get("cvder.mode") || "system");
 $("#modeToggle").onclick = () => {
   const cur = document.documentElement.dataset.theme || "system";
   applyMode(MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
@@ -848,47 +890,49 @@ function tailor() {
 }
 
 // ---------- variants ----------
-const vDialog = $("#variantDialog"), vForm = $("#variantForm");
-let editingVariant = null;
-function openVariantDialog(v) {
+/** A form control by its name (form.elements, since form.name etc. are the form's own properties). */
+const fld = (form: HTMLFormElement, name: string) => form.elements.namedItem(name) as HTMLInputElement;
+const vDialog = $<HTMLDialogElement>("#variantDialog"), vForm = $<HTMLFormElement>("#variantForm");
+let editingVariant: Variant | null = null;
+function openVariantDialog(v?: Variant) {
   editingVariant = v || null;
   $("#variantDialogTitle").textContent = v ? "Job version" : "New version for a job ad";
-  vForm.name.value = v?.name || "";
-  vForm.jobAd.value = v?.jobAd || "";
-  vForm.fileName.value = v?.fileName || "";
+  fld(vForm, "name").value = v?.name || "";
+  fld(vForm, "jobAd").value = v?.jobAd || "";
+  fld(vForm, "fileName").value = v?.fileName || "";
   vDialog.showModal();
 }
 
 vDialog.addEventListener("close", async () => {
   const how = vDialog.returnValue;
   if (how !== "save" && how !== "tailor") return;
-  const name = vForm.name.value.trim() || "New version", jobAd = vForm.jobAd.value, fileName = vForm.fileName.value.trim().replace(/\.pdf$/i, "");
+  const name = fld(vForm, "name").value.trim() || "New version", jobAd = fld(vForm, "jobAd").value, fileName = fld(vForm, "fileName").value.trim().replace(/\.pdf$/i, "");
   try {
     if (editingVariant) await api("update_variant", { variant: editingVariant.id, name, jobAd, fileName });
     else setVariant((await api("create_variant", { name, jobAd, fileName })).id);
     await refresh();
     if (how === "tailor") tailor();
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast((e as Error).message); }
 });
 
 // ---------- import ----------
-const iDialog = $("#importDialog"), iForm = $("#importForm");
-let importFile = null;
-function setImportFile(f) {
+const iDialog = $<HTMLDialogElement>("#importDialog"), iForm = $<HTMLFormElement>("#importForm");
+let importFile: File | null = null;
+function setImportFile(f: File | null | undefined) {
   importFile = f || null;
   $("#dropLabel").textContent = f ? `📄 ${f.name} (${Math.round(f.size / 1024)} KB)` : "Drop a file here or choose one";
   $("#dropZone").classList.toggle("has-file", !!f);
 }
-$("#importBtn").onclick = () => { setImportFile(null); iForm.text.value = ""; iDialog.showModal(); };
-iForm.file.onchange = () => setImportFile(iForm.file.files[0]);
+$("#importBtn").onclick = () => { setImportFile(null); fld(iForm, "text").value = ""; iDialog.showModal(); };
+fld(iForm, "file").onchange = () => setImportFile(fld(iForm, "file").files?.[0]);
 $("#dropZone").addEventListener("dragover", (e) => { e.preventDefault(); $("#dropZone").classList.add("over"); });
 $("#dropZone").addEventListener("dragleave", () => $("#dropZone").classList.remove("over"));
 $("#dropZone").addEventListener("drop", (e) => {
   e.preventDefault();
   $("#dropZone").classList.remove("over");
-  setImportFile(e.dataTransfer.files[0]);
+  setImportFile(e.dataTransfer?.files[0]);
 });
-const fileToBase64 = (f) => new Promise((resolve, reject) => {
+const fileToBase64 = (f: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result).split(",")[1]);
   r.onerror = () => reject(r.error);
@@ -899,7 +943,7 @@ iDialog.addEventListener("close", async () => {
   $("#chat").hidden = false;
   const wait = addMsg("sys", "Reading the document…");
   try {
-    const body = { mode: iForm.mode.value, text: iForm.text.value };
+    const body: Record<string, string> = { mode: fld(iForm, "mode").value, text: fld(iForm, "text").value };
     if (importFile && !body.text.trim()) Object.assign(body, { name: importFile.name, data: await fileToBase64(importFile) });
     const r = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await r.json();
@@ -908,19 +952,20 @@ iDialog.addEventListener("close", async () => {
     await pollChat();
   } catch (e) {
     wait.remove();
-    addMsg("err", e.message);
+    addMsg("err", (e as Error).message);
   }
 });
 
 // ---------- AI guides ----------
-const gDialog = $("#guidesDialog");
-let guides = [], guideName = null;
-async function loadGuides(select) {
+const gDialog = $<HTMLDialogElement>("#guidesDialog");
+interface GuideInfo { name: string; title: string; when: string; edited: boolean; hasDefault: boolean }
+let guides: GuideInfo[] = [], guideName: string | null = null;
+async function loadGuides(select?: string | null) {
   guides = await (await fetch("/api/guides")).json();
   $("#guideSelect").innerHTML = guides.map((g) => `<option value="${esc(g.name)}">${esc(g.title)}</option>`).join("");
   await openGuide(select || guideName || guides[0]?.name);
 }
-async function openGuide(name) {
+async function openGuide(name?: string | null) {
   if (!name) return;
   guideName = name;
   $("#guideSelect").value = name;
@@ -932,7 +977,7 @@ async function openGuide(name) {
   $("#guideReset").hidden = !g?.edited;
 }
 $("#guidesBtn").onclick = async () => { await loadGuides(); gDialog.showModal(); };
-$("#guideSelect").onchange = (e) => openGuide(e.target.value);
+$("#guideSelect").onchange = (e) => openGuide(tgt(e).value);
 $("#guideSave").onclick = async () => {
   await fetch(`/api/guides/${guideName}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: $("#guideText").value }) });
   await loadGuides(guideName);
@@ -965,13 +1010,14 @@ guideNewBtn.onclick = async () => {
 };
 
 // ---------- working folder ----------
-let workspace = null;
+interface Workspace { dir: string; chosen: boolean; defaultDir: string; exports: string }
+let workspace: Workspace | null = null;
 async function loadWorkspace() {
   workspace = await (await fetch("/api/workspace")).json();
-  $("#folderPath").textContent = workspace.dir;
-  $("#folderBtn").title = "Working folder: " + workspace.dir;
+  $("#folderPath").textContent = workspace!.dir;
+  $("#folderBtn").title = "Working folder: " + workspace!.dir;
 }
-async function chooseWorkspace(body) {
+async function chooseWorkspace(body?: { useDefault?: boolean }) {
   const r = await fetch("/api/workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
   const data = await r.json();
   if (!r.ok) return showToast(data.error);
@@ -988,17 +1034,18 @@ $("#folderBtn").onclick = async () => {
   await loadWorkspace();
   const list = await (await fetch("/api/exports")).json();
   $("#exportsList").innerHTML = list.length
-    ? list.map((x) => `<li><time>${new Date(x.date).toLocaleDateString("en-GB")}</time><span>${esc(x.name)}${x.pages ? ` <span class="muted">· ${x.pages}p</span>` : ""}</span>
+    ? list.map((x: { id: string; name: string; date: string; pages: number; file: string }) => `<li><time>${new Date(x.date).toLocaleDateString("en-GB")}</time><span>${esc(x.name)}${x.pages ? ` <span class="muted">· ${x.pages}p</span>` : ""}</span>
         <button class="ghost" data-reveal="${esc(x.file)}">Show</button><button data-compare="x:${esc(x.id)}" title="What changed since this PDF">Compare with now</button></li>`).join("")
     : `<li class="muted">No exports yet. “Export PDF” saves them here and remembers the CV as it was.</li>`;
-  $("#folderDialog").showModal();
+  $<HTMLDialogElement>("#folderDialog").showModal();
 };
 $("#exportsList").onclick = (e) => {
-  if (e.target.dataset.reveal) return reveal(e.target.dataset.reveal);
-  if (e.target.dataset.compare) { $("#folderDialog").close(); setCompare(e.target.dataset.compare); }
+  if (tgt(e).dataset.reveal) return reveal(tgt(e).dataset.reveal);
+  const cmp = tgt(e).dataset.compare;
+  if (cmp) { $<HTMLDialogElement>("#folderDialog").close(); setCompare(cmp); }
 };
 $("#folderReveal").onclick = () => reveal();
-$("#folderChange").onclick = async () => { $("#folderDialog").close(); await chooseWorkspace(); };
+$("#folderChange").onclick = async () => { $<HTMLDialogElement>("#folderDialog").close(); await chooseWorkspace(); };
 
 function welcomeCard() {
   if (!workspace || workspace.chosen) return "";
@@ -1009,7 +1056,7 @@ function welcomeCard() {
 }
 
 // ---------- documents (master + job versions) ----------
-const ago = (t) => {
+const ago = (t: number | null) => {
   if (!t) return "";
   const s = (Date.now() - t) / 1000;
   return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString("en-GB");
@@ -1017,7 +1064,8 @@ const ago = (t) => {
 async function renderDocs() {
   const box = $("#docs");
   if (!box) return;
-  let docs;
+  interface Doc { id: string; name: string; fileName: string; defaultFileName: string; changed: number | null; exported: { date: string } | null; master?: boolean; overrides?: number; hidden?: number }
+  let docs: Doc[];
   try { docs = await (await fetch("/api/documents")).json(); } catch { return; }
   const cur = state.variant || "master";
   box.innerHTML = `<div class="docs-head"><strong>Documents</strong><span class="spacer"></span><button class="ghost" data-act="doc-new">+ New version</button></div>` +
@@ -1034,16 +1082,16 @@ async function renderDocs() {
     }).join("");
 }
 $("#editor").addEventListener("click", (e) => {
-  const doc = e.target.closest("[data-doc]");
-  if (!doc || e.target.closest("button, input") || doc.classList.contains("on")) return;
-  setVariant(doc.dataset.doc === "master" ? "" : doc.dataset.doc);
+  const doc = tgt(e).closest<HTMLElement>("[data-doc]");
+  if (!doc || tgt(e).closest<HTMLElement>("button, input") || doc.classList.contains("on")) return;
+  setVariant(doc.dataset.doc === "master" ? "" : doc.dataset.doc || "");
   refresh();
 });
 $("#editor").addEventListener("change", async (e) => {
-  const id = e.target.dataset?.filename;
+  const id = tgt(e).dataset?.filename;
   if (id === undefined) return;
   e.stopPropagation();
-  await act("set_file_name", { fileName: e.target.value.replace(/\.pdf$/i, ""), variant: id === "master" ? undefined : id }, { editor: false });
+  await act("set_file_name", { fileName: tgt(e).value.replace(/\.pdf$/i, ""), variant: id === "master" ? undefined : id }, { editor: false });
   renderDocs();
 }, true);
 async function duplicateDoc() {
@@ -1071,20 +1119,20 @@ async function updateSaveState() {
 }
 $("#saveState").onclick = () => { const id = $("#saveState").dataset.cp; if (id) setCompare("c:" + id); };
 function openSave() {
-  $("#saveForm").name.value = "";
-  $("#saveDialog").showModal();
-  $("#saveForm").name.focus();
+  fld($<HTMLFormElement>("#saveForm"), "name").value = "";
+  $<HTMLDialogElement>("#saveDialog").showModal();
+  fld($<HTMLFormElement>("#saveForm"), "name").focus();
 }
 $("#saveBtn").onclick = openSave;
 document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("#saveDialog").open) openSave(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$<HTMLDialogElement>("#saveDialog").open) openSave(); }
 });
-$("#saveDialog").addEventListener("close", async () => {
-  if ($("#saveDialog").returnValue !== "save") return;
+$<HTMLDialogElement>("#saveDialog").addEventListener("close", async () => {
+  if ($<HTMLDialogElement>("#saveDialog").returnValue !== "save") return;
   // Leave any field being edited first, so its change is part of the checkpoint.
-  document.activeElement?.blur?.();
+  (document.activeElement as HTMLElement | null)?.blur?.();
   await new Promise((r) => setTimeout(r, 300));
-  const r = await fetch("/api/checkpoints", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: $("#saveForm").name.value }) });
+  const r = await fetch("/api/checkpoints", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: fld($<HTMLFormElement>("#saveForm"), "name").value }) });
   const cp = await r.json();
   if (!r.ok) return showToast(cp.error);
   showToast(`Saved checkpoint “${cp.name}”.`);
@@ -1095,29 +1143,29 @@ $("#saveDialog").addEventListener("close", async () => {
 state.compare = new URLSearchParams(location.search).get("compare") || "";
 $("#changesPanel").hidden = !state.compare;
 async function fillCompare() {
-  const sel = $("#compare");
+  const sel = $<HTMLSelectElement>("#compare");
   const [exports, versions, cps] = await Promise.all([(await fetch("/api/exports")).json(), api("list_versions", { limit: 40 }), api("list_checkpoints")]);
-  const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
+  const opt = (v: string, label: string) => `<option value="${esc(v)}">${esc(label)}</option>`;
   sel.innerHTML = opt("", "— nothing —") +
     (state.variant ? opt("master", "Master CV") : "") +
-    (cps.length ? `<optgroup label="Checkpoints">${cps.map((c) => opt("c:" + c.id, `${c.name} · ${new Date(c.at).toLocaleDateString("en-GB")}`)).join("")}</optgroup>` : "") +
-    (exports.length ? `<optgroup label="Exported PDFs">${exports.map((x) => opt("x:" + x.id, `${x.name}`)).join("")}</optgroup>` : "") +
-    (versions.length ? `<optgroup label="Autosave steps (before…)">${versions.map((v) => opt("v:" + v.id, `${versionTime(v.id)} · before: ${readable(v.message)}`)).join("")}</optgroup>` : "");
+    (cps.length ? `<optgroup label="Checkpoints">${cps.map((c: { id: string; name: string; at: number }) => opt("c:" + c.id, `${c.name} · ${new Date(c.at).toLocaleDateString("en-GB")}`)).join("")}</optgroup>` : "") +
+    (exports.length ? `<optgroup label="Exported PDFs">${exports.map((x: { id: string; name: string }) => opt("x:" + x.id, `${x.name}`)).join("")}</optgroup>` : "") +
+    (versions.length ? `<optgroup label="Autosave steps (before…)">${versions.map((v: { id: string; message: string }) => opt("v:" + v.id, `${versionTime(v.id)} · before: ${readable(v.message)}`)).join("")}</optgroup>` : "");
   if (state.compare && ![...sel.options].some((o) => o.value === state.compare)) sel.insertAdjacentHTML("beforeend", opt(state.compare, state.compare));
-  sel.value = state.compare;
+  sel.value = state.compare || "";
 }
-function setCompare(v) {
+function setCompare(v: string) {
   state.compare = v || "";
   $("#changesPanel").hidden = !state.compare;
   reloadPreview();
   fillCompare();
 }
 $("#compare").onfocus = fillCompare;
-$("#compare").onchange = (e) => setCompare(e.target.value);
+$("#compare").onchange = (e) => setCompare(tgt(e).value);
 $("#changesClose").onclick = () => setCompare("");
 async function renderChanges() {
   try {
-    const qs = new URLSearchParams({ compare: state.compare, ...(state.variant ? { variant: state.variant } : {}) });
+    const qs = new URLSearchParams({ compare: state.compare || "", ...(state.variant ? { variant: state.variant } : {}) });
     const r = await fetch("/api/compare?" + qs);
     const d = await r.json();
     if (!r.ok) {
@@ -1128,15 +1176,15 @@ async function renderChanges() {
       return;
     }
     $("#changesTitle").textContent = d.count ? `${d.count} change${d.count === 1 ? "" : "s"} vs ${d.label}` : `No changes vs ${d.label}`;
-    $("#changesList").innerHTML = d.changes.map((c) =>
+    $("#changesList").innerHTML = d.changes.map((c: { id: string; kind: string; what: string; where: string }) =>
       `<li data-goto="${esc(c.id)}"><span class="k ${c.kind}">${c.kind}</span><span>${esc(c.what)} <span class="w">· ${esc(c.where)}</span></span></li>`).join("");
   } catch (e) {
-    $("#changesTitle").textContent = e.message;
+    $("#changesTitle").textContent = (e as Error).message;
   }
 }
 $("#changesList").onclick = (e) => {
-  const li = e.target.closest("[data-goto]");
-  const el = li && preview.contentDocument?.querySelector(`[data-id="${CSS.escape(li.dataset.goto)}"]`);
+  const li = tgt(e).closest<HTMLElement>("[data-goto]");
+  const el = li && preview.contentDocument?.querySelector(`[data-id="${CSS.escape(li.dataset.goto || "")}"]`);
   if (!el) return;
   el.scrollIntoView({ block: "center", behavior: "smooth" });
   el.classList.add("cvder-focus");
@@ -1145,14 +1193,14 @@ $("#changesList").onclick = (e) => {
 $("#changesPdf").onclick = () => exportPdf({ compare: state.compare });
 
 // ---------- history ----------
-function versionTime(id) {
+function versionTime(id: string): string {
   const iso = id.slice(0, 24).replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z/, "T$1:$2:$3.$4Z");
   const d = new Date(iso);
-  return isNaN(d) ? "" : d.toLocaleString("en-GB");
+  return isNaN(d.getTime()) ? "" : d.toLocaleString("en-GB");
 }
 // Show names instead of internal ids in history messages ("Delete item i_x7" -> "Delete item “Frontend Developer”").
-function readable(msg) {
-  const label = {};
+function readable(msg: string): string {
+  const label: Record<string, string> = {};
   for (const v of state.cv.variants || []) label[v.id] = v.name;
   for (const sec of state.cv.sections) {
     label[sec.id] = sec.title;
@@ -1168,12 +1216,12 @@ async function renderHistory() {
   if (!steps) {
     const [cps, exps] = await Promise.all([api("list_checkpoints"), (await fetch("/api/exports")).json()]);
     const rows = [
-      ...cps.map((c) => ({ at: c.at, kind: c.kind === "auto" ? "auto" : "manual", label: c.name, compare: "c:" + c.id, restore: c.id })),
-      ...exps.map((x) => ({ at: Date.parse(x.date), kind: "export", label: `PDF: ${x.name}`, compare: "x:" + x.id })),
-    ].sort((a, b) => b.at - a.at);
+      ...cps.map((c: { id: string; name: string; at: number; kind: string }) => ({ at: c.at, kind: c.kind === "auto" ? "auto" : "manual", label: c.name, compare: "c:" + c.id, restore: c.id })),
+      ...exps.map((x: { id: string; name: string; date: string }) => ({ at: Date.parse(x.date), kind: "export", label: `PDF: ${x.name}`, compare: "x:" + x.id })),
+    ].sort((a: { at: number }, b: { at: number }) => b.at - a.at);
     $("#historyScope").textContent = "Checkpoints (Save / ⌘S, automatic ones before big steps) and exported PDFs. They are kept until you delete them.";
     $("#historyList").innerHTML = rows.length
-      ? rows.map((r) => `<li><time>${new Date(r.at).toLocaleString("en-GB")}</time><span><strong>${esc(r.label)}</strong></span>
+      ? rows.map((r: { at: number; kind: string; label: string; compare: string; restore?: string }) => `<li><time>${new Date(r.at).toLocaleString("en-GB")}</time><span><strong>${esc(r.label)}</strong></span>
           <span class="kind ${r.kind}">${r.kind === "manual" ? "checkpoint" : r.kind === "auto" ? "automatic" : "export"}</span>
           <button class="ghost" data-compare="${esc(r.compare)}">Compare</button>${r.restore ? `<button data-checkpoint="${esc(r.restore)}">Restore</button>` : ""}</li>`).join("")
       : `<li class="muted">No checkpoints yet. Press Save (⌘S) when the CV is in a state worth remembering.</li>`;
@@ -1181,8 +1229,9 @@ async function renderHistory() {
   }
   const list = await api("list_versions", { limit: 300 });
   const cur = state.variant || "master", all = $("#historyAll").checked;
-  const names = Object.fromEntries([["master", "Master"], ...(state.cv.variants || []).map((v) => [v.id, v.name])]);
-  const rows = list.filter((v) => all || v.scope === cur || v.scope === "all" || (cur !== "master" && v.scope === "master"));
+  const names: Record<string, string> = Object.fromEntries([["master", "Master"], ...(state.cv.variants || []).map((v) => [v.id, v.name])]);
+  type V = { id: string; message: string; scope: string };
+  const rows = (list as V[]).filter((v) => all || v.scope === cur || v.scope === "all" || (cur !== "master" && v.scope === "master"));
   $("#historyScope").textContent = all ? "All documents." : cur === "master" ? "Changes to the Master CV." : `Changes to “${names[cur]}”, plus Master changes it inherits (yellow).`;
   $("#historyList").innerHTML = rows.length
     ? rows.slice(0, 120).map((v) => {
@@ -1193,21 +1242,22 @@ async function renderHistory() {
 }
 $("#historyBtn").onclick = async () => {
   await renderHistory();
-  $("#historyDialog").showModal();
+  $<HTMLDialogElement>("#historyDialog").showModal();
 };
 $("#historyAll").onchange = renderHistory;
 $("#historySteps").onchange = renderHistory;
 $("#historyList").onclick = async (e) => {
-  if (e.target.dataset.compare) { $("#historyDialog").close(); return setCompare(e.target.dataset.compare); }
-  if (e.target.dataset.checkpoint) {
-    if (!confirmDelete(e.target)) return;
-    $("#historyDialog").close();
-    await act("restore_checkpoint", { checkpoint: e.target.dataset.checkpoint });
+  const cmp = tgt(e).dataset.compare;
+  if (cmp) { $<HTMLDialogElement>("#historyDialog").close(); return setCompare(cmp); }
+  if (tgt(e).dataset.checkpoint) {
+    if (!confirmDelete(tgt(e))) return;
+    $<HTMLDialogElement>("#historyDialog").close();
+    await act("restore_checkpoint", { checkpoint: tgt(e).dataset.checkpoint });
     return showToast("Restored. The state before is still in the autosave steps, so this can be undone.");
   }
-  const id = e.target.dataset.version;
+  const id = tgt(e).dataset.version;
   if (!id) return;
-  $("#historyDialog").close();
+  $<HTMLDialogElement>("#historyDialog").close();
   await act("restore_version", { version: id });
 };
 

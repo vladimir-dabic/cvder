@@ -16,7 +16,7 @@ A small local app for keeping your CV as data instead of a document. You edit it
 
 ## Getting started
 
-Needs Node 22+ and Chrome (or Chromium/Edge/Brave) for PDF export.
+Needs Node 24+ and Chrome (or Chromium/Edge/Brave) for PDF export.
 
 ```bash
 npm install
@@ -32,19 +32,22 @@ The repo's `.mcp.json` registers the `cvder` MCP server for Claude Code, so a Cl
 For another MCP client:
 
 ```json
-{ "mcpServers": { "cvder": { "command": "node", "args": ["/full/path/to/cvder/src/mcp.js"] } } }
+{ "mcpServers": { "cvder": { "command": "node", "args": ["--experimental-strip-types", "/full/path/to/cvder/src/mcp.ts"] } } }
 ```
 
 ## Scripts
 
 ```bash
-npm test         # tests
-npm run shots    # render every theme to PNG with headless Chrome
+npm test           # type check (tsc) + tests
+npm run typecheck  # type check only
+npm run shots      # render every theme to PNG with headless Chrome
 ```
+
+The code is TypeScript run directly by Node (type stripping, no build step); the editor's `public/app.ts` is served with its types stripped.
 
 ## Project layout
 
-- `src/` – data store, tools (shared by the UI, MCP and chat), renderer, server, MCP server
+- `src/` – data model (`types.ts`), data store, tools (shared by the UI, MCP and chat), renderer, server, MCP server
 - `themes/` – one CSS file per theme, plus shared base and style options
 - `public/` – the editor
 - `guides/` – default rules Claude follows when writing, tailoring, reviewing and importing

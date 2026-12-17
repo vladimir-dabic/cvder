@@ -2,15 +2,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as S from "./store.js";
-import { renderCv } from "./render.js";
-import { dataDir } from "./workspace.js";
-import { findBrowser, printToPdf } from "./chrome.js";
-import { recordExport, compareNow } from "./compare.js";
+import * as S from "./store.ts";
+import { renderCv } from "./render.ts";
+import { dataDir } from "./workspace.ts";
+import { findBrowser, printToPdf } from "./chrome.ts";
+import { recordExport, compareNow } from "./compare.ts";
 
-const safe = (s) => String(s || "").replace(/[\/\\:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
+const safe = (s: unknown) => String(s || "").replace(/[\/\\:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
 
-export async function exportPdf({ variant, compare } = {}) {
+export async function exportPdf({ variant, compare }: { variant?: string; compare?: string } = {}): Promise<{ file: string; name: string; pages: number }> {
   const browser = findBrowser();
   if (!browser) throw new Error("No Chrome/Chromium/Edge/Brave found for PDF export. Use the print dialog instead.");
   const cv = S.load();
@@ -30,11 +30,11 @@ export async function exportPdf({ variant, compare } = {}) {
   const html = path.join(tmp, "cv.html");
   fs.writeFileSync(html, renderCv(resolved, { paged: "inline", diff: !!diff }));
   // Wait for Paged.js to lay out the pages, then print: the PDF has exactly the pages the preview shows.
-  let pages;
+  let pages = 0;
   try {
     ({ pages } = await printToPdf(`file://${html}`, file));
   } catch (e) {
-    throw new Error("PDF export failed: " + e.message);
+    throw new Error("PDF export failed: " + (e as Error).message);
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   if (!fs.existsSync(file)) throw new Error("PDF export failed: no file was written.");

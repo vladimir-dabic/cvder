@@ -1,10 +1,19 @@
 // The CV tools: one list, used by the MCP server, the in-app chat and the editor UI.
-import * as S from "./store.js";
-import * as G from "./guides.js";
-import { exportPdf } from "./exporter.js";
-import * as T from "./terms.js";
-import { compareNow, listExports } from "./compare.js";
-import * as CP from "./checkpoints.js";
+import * as S from "./store.ts";
+import * as G from "./guides.ts";
+import { exportPdf } from "./exporter.ts";
+import * as T from "./terms.ts";
+import { compareNow, listExports } from "./compare.ts";
+import * as CP from "./checkpoints.ts";
+import type { Cv, CustomTheme, Item, Options, Overrides, Profile, Section, SectionType, Variant } from "./types.ts";
+
+/** A tool: JSON-schema input (for MCP / the Claude API) and a handler. */
+export interface Tool {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
+  run: (input: any) => unknown;
+}
 
 const str = { type: "string" };
 const itemFields = {
@@ -27,26 +36,26 @@ const variantArg = {
   description: "Optional variant id. When set, the change applies only to that job-specific variant (as an override); the master CV stays as it is.",
 };
 
-function setOverride(cv, variantId, key, fields) {
+function setOverride(cv: Cv, variantId: string, key: string, fields: Overrides[string]): void {
   const v = S.findVariant(cv, variantId);
   v.overrides ||= {};
   v.overrides[key] = { ...(v.overrides[key] || {}), ...fields };
 }
 
-function move(list, index, to) {
+function move<T>(list: T[], index: number, to: number): number {
   const target = Math.max(0, Math.min(list.length - 1, to));
   const [x] = list.splice(index, 1);
   list.splice(target, 0, x);
   return target;
 }
 
-export const tools = [
+export const tools: Tool[] = [
   {
     name: "get_cv",
     description:
       "Read the CV. Without variant: the master CV with all sections, items, variants (and their job ads, hidden ids, overrides). With variant: the resolved CV as that variant shows it.",
     input_schema: { type: "object", properties: { variant: variantArg }, additionalProperties: false },
-    run: ({ variant }) => {
+    run: ({ variant }: { variant?: string }) => {
       const cv = S.load();
       return variant ? { variant: S.findVariant(cv, variant), resolved: S.resolve(cv, variant) } : cv;
     },
@@ -67,7 +76,7 @@ export const tools = [
       required: ["fields"],
       additionalProperties: false,
     },
-    run: ({ fields, variant }) =>
+    run: ({ fields, variant }: { fields: Partial<Profile>; variant?: string }) =>
       S.mutate(`Profile: ${Object.keys(fields).join(", ")}${variant ? ` (variant ${variant})` : ""}`, (cv) => {
         const f = S.pick(fields, S.PROFILE_FIELDS);
         if (variant) setOverride(cv, variant, "profile", f);
@@ -84,7 +93,7 @@ export const tools = [
       required: ["type", "title"],
       additionalProperties: false,
     },
-    run: ({ type, title, index }) =>
+    run: ({ type, title, index }: { type: SectionType; title: string; index?: number }) =>
       S.mutate(`Add section "${title}"`, (cv) => {
         const s = { id: S.newId("s"), type, title, items: [] };
         cv.sections.splice(index ?? cv.sections.length, 0, s);
@@ -100,7 +109,7 @@ export const tools = [
       required: ["section", "title"],
       additionalProperties: false,
     },
-    run: ({ section, title, variant }) =>
+    run: ({ section, title, variant }: { section: string; title: string; variant?: string }) =>
       S.mutate(`Rename section to "${title}"`, (cv) => {
         S.findSection(cv, section);
         if (variant) setOverride(cv, variant, section, { title });
@@ -112,7 +121,7 @@ export const tools = [
     name: "delete_section",
     description: "Delete a section and all its items from the master CV (affects every variant).",
     input_schema: { type: "object", properties: { section: str }, required: ["section"], additionalProperties: false },
-    run: ({ section }) =>
+    run: ({ section }: { section: string }) =>
       S.mutate(`Delete section ${section}`, (cv) => {
         const s = S.findSection(cv, section);
         cv.sections = cv.sections.filter((x) => x !== s);
@@ -128,7 +137,7 @@ export const tools = [
       required: ["section", "fields"],
       additionalProperties: false,
     },
-    run: ({ section, fields, index }) =>
+    run: ({ section, fields, index }: { section: string; fields: Partial<Item>; index?: number }) =>
       S.mutate(`Add item "${fields.title || ""}"`, (cv) => {
         const s = S.findSection(cv, section);
         const item = { id: S.newId("i"), ...S.pick(fields, S.ITEM_FIELDS) };
@@ -146,7 +155,7 @@ export const tools = [
       required: ["item", "fields"],
       additionalProperties: false,
     },
-    run: ({ item, fields, variant }) =>
+    run: ({ item, fields, variant }: { item: string; fields: Partial<Item>; variant?: string }) =>
       S.mutate(`Edit item ${item}${variant ? ` (variant ${variant})` : ""}`, (cv) => {
         const f = S.pick(fields, S.ITEM_FIELDS);
         const found = S.findItem(cv, item);
@@ -159,7 +168,7 @@ export const tools = [
     name: "delete_item",
     description: "Delete a block from the master CV (affects every variant). To leave it out of one variant, use set_hidden.",
     input_schema: { type: "object", properties: { item: str }, required: ["item"], additionalProperties: false },
-    run: ({ item }) =>
+    run: ({ item }: { item: string }) =>
       S.mutate(`Delete item ${item}`, (cv) => {
         const { section, index } = S.findItem(cv, item);
         section.items.splice(index, 1);
@@ -175,7 +184,7 @@ export const tools = [
       required: ["id", "index"],
       additionalProperties: false,
     },
-    run: ({ id, index, section }) =>
+    run: ({ id, index, section }: { id: string; index: number; section?: string }) =>
       S.mutate(`Move ${id}`, (cv) => {
         const si = cv.sections.findIndex((s) => s.id === id);
         if (si >= 0) return { index: move(cv.sections, si, index) };
@@ -206,7 +215,7 @@ export const tools = [
       required: ["theme"],
       additionalProperties: false,
     },
-    run: ({ theme, variant }) =>
+    run: ({ theme, variant }: { theme: string; variant?: string }) =>
       S.mutate(`Theme ${theme}`, (cv) => {
         if (!S.allThemeIds().includes(theme)) throw new Error(`Unknown theme ${theme}. Use list_themes.`);
         const target = variant ? S.findVariant(cv, variant) : cv;
@@ -246,7 +255,7 @@ export const tools = [
       },
       additionalProperties: false,
     },
-    run: ({ options = {}, reset, variant }) =>
+    run: ({ options = {}, reset, variant }: { options?: Options; reset?: boolean; variant?: string }) =>
       S.mutate(`Style ${reset ? "reset" : Object.entries(options).map(([k, v]) => `${k}=${v}`).join(", ")}`, (cv) => {
         const target = variant ? S.findVariant(cv, variant) : cv;
         const merged = { ...(reset ? {} : variant ? (target.options ?? cv.options) : target.options), ...options };
@@ -260,13 +269,12 @@ export const tools = [
     name: "save_theme",
     description: "Save the current look (theme + font + style options, of the master CV or a variant) as your own named theme. Saving with an existing name updates it.",
     input_schema: { type: "object", properties: { name: str, variant: variantArg }, required: ["name"], additionalProperties: false },
-    run: ({ name, variant }) => {
+    run: ({ name, variant }: { name: string; variant?: string }) => {
       const cv = S.load();
       const r = S.resolve(cv, variant);
       const list = S.customThemes();
       const existing = list.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
-      const theme = existing || { id: "my-" + S.newId("t").slice(2) };
-      Object.assign(theme, { name: name.trim(), base: S.baseTheme(r.theme), font: r.font, options: r.options });
+      const theme: CustomTheme = Object.assign(existing || { id: "my-" + S.newId("t").slice(2) }, { name: name.trim(), base: S.baseTheme(r.theme), font: r.font, options: r.options });
       if (!existing) list.push(theme);
       S.saveCustomThemes(list);
       S.mutate(`Save theme "${theme.name}"`, (c) => {
@@ -280,7 +288,7 @@ export const tools = [
     name: "delete_theme",
     description: "Delete one of your saved themes. CVs using it fall back to its base theme (their font and options stay).",
     input_schema: { type: "object", properties: { theme: str }, required: ["theme"], additionalProperties: false },
-    run: ({ theme }) => {
+    run: ({ theme }: { theme: string }) => {
       const list = S.customThemes();
       const t = list.find((x) => x.id === theme);
       if (!t) throw new Error(`Saved theme "${theme}" not found`);
@@ -301,7 +309,7 @@ export const tools = [
       required: ["font"],
       additionalProperties: false,
     },
-    run: ({ font, variant }) =>
+    run: ({ font, variant }: { font: string; variant?: string }) =>
       S.mutate(`Font ${font}`, (cv) => {
         if (!S.FONTS[font]) throw new Error(`Unknown font ${font}`);
         if (variant) S.findVariant(cv, variant).font = font;
@@ -324,11 +332,11 @@ export const tools = [
       required: ["name"],
       additionalProperties: false,
     },
-    run: ({ name, jobAd, copyFrom, fileName }) =>
+    run: ({ name, jobAd, copyFrom, fileName }: { name: string; jobAd?: string; copyFrom?: string; fileName?: string }) =>
       S.mutate(`Create variant "${name}"`, (cv) => {
         cv.variants ||= [];
-        const src = copyFrom ? structuredClone(S.findVariant(cv, copyFrom)) : { hidden: [], overrides: {} };
-        const v = { ...src, id: S.newId("v"), name, jobAd: jobAd ?? src.jobAd ?? "", fileName: fileName ?? "" };
+        const src: Partial<Variant> = copyFrom ? structuredClone(S.findVariant(cv, copyFrom)) : { hidden: [], overrides: {} };
+        const v: Variant = { ...src, id: S.newId("v"), name, jobAd: jobAd ?? src.jobAd ?? "", fileName: fileName ?? "" };
         S.scope.current = v.id;
         cv.variants.push(v);
         return { id: v.id };
@@ -343,7 +351,7 @@ export const tools = [
       required: ["variant"],
       additionalProperties: false,
     },
-    run: ({ variant, name, jobAd, fileName }) =>
+    run: ({ variant, name, jobAd, fileName }: { variant: string; name?: string; jobAd?: string; fileName?: string }) =>
       S.mutate(`Edit version ${variant}`, (cv) => {
         const v = S.findVariant(cv, variant);
         if (name !== undefined) v.name = name;
@@ -356,10 +364,10 @@ export const tools = [
     name: "delete_variant",
     description: "Delete a variant (the master CV is not touched).",
     input_schema: { type: "object", properties: { variant: str }, required: ["variant"], additionalProperties: false },
-    run: ({ variant }) =>
+    run: ({ variant }: { variant: string }) =>
       S.mutate(`Delete variant ${variant}`, (cv) => {
         S.findVariant(cv, variant);
-        cv.variants = cv.variants.filter((v) => v.id !== variant);
+        cv.variants = (cv.variants || []).filter((v) => v.id !== variant);
         return { ok: true };
       }),
   },
@@ -372,7 +380,7 @@ export const tools = [
       required: ["variant", "ids", "hidden"],
       additionalProperties: false,
     },
-    run: ({ variant, ids, hidden }) =>
+    run: ({ variant, ids, hidden }: { variant: string; ids: string[]; hidden: boolean }) =>
       S.mutate(`${hidden ? "Hide" : "Show"} ${ids.join(", ")} in ${variant}`, (cv) => {
         const v = S.findVariant(cv, variant);
         const set = new Set(v.hidden || []);
@@ -390,7 +398,7 @@ export const tools = [
       required: ["variant", "id"],
       additionalProperties: false,
     },
-    run: ({ variant, id }) =>
+    run: ({ variant, id }: { variant: string; id: string }) =>
       S.mutate(`Reset ${id} in ${variant}`, (cv) => {
         const v = S.findVariant(cv, variant);
         if (v.overrides) delete v.overrides[id];
@@ -423,18 +431,22 @@ export const tools = [
       required: ["sections"],
       additionalProperties: false,
     },
-    run: ({ profile = {}, sections, mode = "replace" }) =>
+    run: ({ profile = {}, sections, mode = "replace" }: { profile?: Partial<Profile>; sections: { type: string; title: string; items?: Partial<Item>[] }[]; mode?: "replace" | "append" }) =>
       (CP.saveCheckpoint({ name: "Before import", kind: "auto" }),
       S.mutate(`Import CV (${mode})`, (cv) => {
-        const fresh = sections.map((s) => ({
+        const fresh = sections.map((s): Section => ({
           id: S.newId("s"),
-          type: S.SECTION_TYPES.includes(s.type) ? s.type : "text",
+          type: (S.SECTION_TYPES as string[]).includes(s.type) ? (s.type as SectionType) : "text",
           title: s.title,
           items: (s.items || []).map((i) => ({ id: S.newId("i"), ...S.pick(i, S.ITEM_FIELDS) })),
         }));
         const p = S.pick(profile, S.PROFILE_FIELDS);
         if (mode === "append") {
-          for (const [k, v] of Object.entries(p)) if (!cv.profile[k] || (Array.isArray(cv.profile[k]) && !cv.profile[k].length)) cv.profile[k] = v;
+          const prof = cv.profile as Record<string, unknown>;
+          for (const [k, v] of Object.entries(p)) {
+            const cur = prof[k];
+            if (!cur || (Array.isArray(cur) && !cur.length)) prof[k] = v;
+          }
           cv.sections.push(...fresh);
         } else {
           cv.profile = { name: "", title: "", email: "", phone: "", location: "", links: [], summary: "", ...p };
@@ -458,20 +470,20 @@ export const tools = [
     name: "get_guide",
     description: "Read one AI guide. Read the matching guide before writing, tailoring, reviewing or importing, and follow it: the user maintains these rules.",
     input_schema: { type: "object", properties: { name: str }, required: ["name"], additionalProperties: false },
-    run: ({ name }) => G.getGuide(name),
+    run: ({ name }: { name: string }) => G.getGuide(name),
   },
   {
     name: "export_pdf",
     description: "Save the CV (or a variant) as a PDF into the workspace's exports/ folder. Returns the file path.",
     input_schema: { type: "object", properties: { variant: variantArg }, additionalProperties: false },
-    run: ({ variant }) => exportPdf({ variant }),
+    run: ({ variant }: { variant?: string }) => exportPdf({ variant }),
   },
   {
     name: "match_job",
     description:
       "Instant, non-AI check of a job ad against the CV: which known skills/technologies the ad mentions, which the CV shows (have) and which it doesn't (missing). Pass a variant (uses its stored jobAd and its resolved CV) or a jobAd text (checked against the master CV). Use it before and after tailoring.",
     input_schema: { type: "object", properties: { variant: variantArg, jobAd: str }, additionalProperties: false },
-    run: ({ variant, jobAd }) => {
+    run: ({ variant, jobAd }: { variant?: string; jobAd?: string }) => {
       const cv = S.load();
       const ad = jobAd ?? (variant ? S.findVariant(cv, variant).jobAd : "");
       if (!ad) throw new Error("No job ad: pass jobAd, or a variant that has one.");
@@ -487,14 +499,14 @@ export const tools = [
       required: ["name"],
       additionalProperties: false,
     },
-    run: (input) => T.addTerm(input),
+    run: (input: Parameters<typeof T.addTerm>[0]) => T.addTerm(input),
   },
   {
     name: "save_checkpoint",
     description:
       "Save a named checkpoint of the whole CV (master + all versions), like the user's Save button. Do this before big changes (tailoring a whole version, rewriting many bullets), e.g. 'Before tailoring for Acme'.",
     input_schema: { type: "object", properties: { name: str }, required: ["name"], additionalProperties: false },
-    run: ({ name }) => CP.saveCheckpoint({ name, kind: "manual" }),
+    run: ({ name }: { name: string }) => CP.saveCheckpoint({ name, kind: "manual" }),
   },
   {
     name: "list_checkpoints",
@@ -506,14 +518,14 @@ export const tools = [
     name: "restore_checkpoint",
     description: "Restore the whole CV to a checkpoint (the current state stays in history, so this can be undone). Ask the user first.",
     input_schema: { type: "object", properties: { checkpoint: str }, required: ["checkpoint"], additionalProperties: false },
-    run: ({ checkpoint }) => CP.restoreCheckpoint(checkpoint),
+    run: ({ checkpoint }: { checkpoint: string }) => CP.restoreCheckpoint(checkpoint),
   },
   {
     name: "compare_cv",
     description:
       "What changed in the CV (or a variant) compared with: 'master' (the variant vs the master CV), 'c:<checkpointId>' (a saved checkpoint, see list_checkpoints), 'v:<historyId>' (an autosave point, see list_versions) or 'x:<exportId>' (an exported PDF, see list_exports). Returns the list of changed blocks.",
     input_schema: { type: "object", properties: { compare: str, variant: variantArg }, required: ["compare"], additionalProperties: false },
-    run: ({ compare, variant }) => {
+    run: ({ compare, variant }: { compare: string; variant?: string }) => {
       const { label, count, changes } = compareNow(compare, variant);
       return { label, count, changes };
     },
@@ -528,7 +540,7 @@ export const tools = [
     name: "set_file_name",
     description: "Set the PDF file name (without .pdf) for the master CV or a variant. Empty = the default '<date> <name> – <version>'.",
     input_schema: { type: "object", properties: { fileName: str, variant: variantArg }, required: ["fileName"], additionalProperties: false },
-    run: ({ fileName, variant }) =>
+    run: ({ fileName, variant }: { fileName: string; variant?: string }) =>
       S.mutate(`File name "${fileName}"`, (cv) => {
         (variant ? S.findVariant(cv, variant) : cv).fileName = fileName.trim();
         return { ok: true };
@@ -544,13 +556,13 @@ export const tools = [
     name: "list_versions",
     description: "List saved versions, newest first. Each is the state just before the change named in its message.",
     input_schema: { type: "object", properties: { limit: { type: "integer" } }, additionalProperties: false },
-    run: ({ limit }) => S.listVersions(limit || 30),
+    run: ({ limit }: { limit?: number }) => S.listVersions(limit || 30),
   },
   {
     name: "restore_version",
     description: "Restore the CV to a saved version (the current state is saved first, so this can be undone too).",
     input_schema: { type: "object", properties: { version: str }, required: ["version"], additionalProperties: false },
-    run: ({ version }) => {
+    run: ({ version }: { version: string }) => {
       S.restore(version);
       return { ok: true };
     },
@@ -562,16 +574,16 @@ export function documents() {
   const cv = S.load();
   const versions = S.listVersions(300);
   const exports = listExports();
-  const lastChange = (id) => versions.find((v) => v.scope === id)?.at || null;
-  const lastExport = (id) => exports.find((x) => (x.variant || "master") === id) || null;
-  const doc = (id, name, fileName, extra = {}) => ({ id, name, fileName: fileName || "", defaultFileName: defaultFileName(cv, id === "master" ? null : id), changed: lastChange(id), exported: lastExport(id), ...extra });
+  const lastChange = (id: string) => versions.find((v) => v.scope === id)?.at || null;
+  const lastExport = (id: string) => exports.find((x) => (x.variant || "master") === id) || null;
+  const doc = (id: string, name: string, fileName: string | undefined, extra: Record<string, unknown> = {}) => ({ id, name, fileName: fileName || "", defaultFileName: defaultFileName(cv, id === "master" ? null : id), changed: lastChange(id), exported: lastExport(id), ...extra });
   return [
     doc("master", "Master CV", cv.fileName, { master: true }),
     ...(cv.variants || []).map((v) => doc(v.id, v.name, v.fileName, { jobAd: !!v.jobAd, overrides: Object.keys(v.overrides || {}).length, hidden: (v.hidden || []).length })),
   ];
 }
 
-export function defaultFileName(cv, variant) {
+export function defaultFileName(cv: Cv, variant?: string | null): string {
   const name = S.resolve(cv, variant).profile.name || "CV";
   const label = variant ? S.findVariant(cv, variant).name : "Master";
   return `${new Date().toISOString().slice(0, 10)} ${name} – ${label}`;
@@ -580,7 +592,7 @@ export function defaultFileName(cv, variant) {
 const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
 
 /** Run a tool by name. Throws on unknown tool or bad input. */
-export function runTool(name, input = {}) {
+export function runTool(name: string, input: Record<string, any> = {}): any {
   const t = byName[name];
   if (!t) throw new Error(`Unknown tool ${name}`);
   for (const k of t.input_schema.required || []) {

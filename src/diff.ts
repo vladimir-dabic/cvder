@@ -1,20 +1,24 @@
 // Structured CV diff: compares two resolved CVs block by block (profile, sections, items by id) and word by
 // word inside changed text. Produces a summary (for lists) and an annotated CV (for rendering with marks).
 
-const TEXT_FIELDS = ["title", "org", "location", "from", "to", "text"];
-const PROFILE_FIELDS = ["name", "title", "email", "phone", "location", "summary"];
+import type { Change, Html, Item, Profile, RenderCv, RenderItem, RenderProfile, RenderSection, ResolvedCv, Text } from "./types.ts";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const TEXT_FIELDS = ["title", "org", "location", "from", "to", "text"] as const;
+const PROFILE_FIELDS = ["name", "title", "email", "phone", "location", "summary"] as const;
+
+const ENT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ENT[c]);
 
 /** Word-level diff: [["=", "same "], ["-", "old "], ["+", "new "]]. */
-export function wordDiff(a = "", b = "") {
+export type Op = "=" | "-" | "+";
+export function wordDiff(a = "", b = ""): [Op, string][] {
   const A = String(a).match(/\s+|[^\s]+/g) || [], B = String(b).match(/\s+|[^\s]+/g) || [];
   const n = A.length, m = B.length;
   // LCS table (CV texts are short, so O(n*m) is fine)
   const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const out = [];
-  const push = (op, t) => (out.length && out[out.length - 1][0] === op ? (out[out.length - 1][1] += t) : out.push([op, t]));
+  const out: [Op, string][] = [];
+  const push = (op: Op, t: string) => (out.length && out[out.length - 1][0] === op ? (out[out.length - 1][1] += t) : out.push([op, t]));
   let i = 0, j = 0;
   while (i < n && j < m) {
     if (A[i] === B[j]) { push("=", A[i]); i++; j++; }
@@ -26,18 +30,19 @@ export function wordDiff(a = "", b = "") {
   return out;
 }
 
-const diffHtml = (a, b) =>
+const diffHtml = (a: string, b: string) =>
   wordDiff(a, b).map(([op, t]) => (op === "=" ? esc(t) : op === "+" ? `<ins>${esc(t)}</ins>` : `<del>${esc(t)}</del>`)).join("");
 // Only objects created here are rendered as HTML (render.js checks this set), never values from CV data.
-export const TRUSTED = new WeakSet();
-const html = (h) => { const o = { __html: h }; TRUSTED.add(o); return o; };
-const marked = (a, b) => html(diffHtml(a, b));
-const ghost = (t) => html(`<del>${esc(t)}</del>`);
-const fresh = (t) => html(`<ins>${esc(t)}</ins>`);
+export const TRUSTED = new WeakSet<object>();
+const html = (h: string): Html => { const o = { __html: h }; TRUSTED.add(o); return o; };
+const marked = (a: string, b: string) => html(diffHtml(a, b));
+const ghost = (t: string) => html(`<del>${esc(t)}</del>`);
+const fresh = (t: string | undefined) => html(`<ins>${esc(t)}</ins>`);
 
 /** Bullets diff: pair bullets by position-insensitive best match (LCS on exact text, then pair leftovers in order). */
-function bulletsDiff(a = [], b = []) {
-  const res = [];
+type BulletOp = { op: "=" | "~"; from: string; to: string } | { op: "-"; from: string } | { op: "+"; to: string };
+function bulletsDiff(a: string[] = [], b: string[] = []): BulletOp[] {
+  const res: BulletOp[] = [];
   let i = 0, j = 0;
   const bSet = new Set(b), aSet = new Set(a);
   while (i < a.length || j < b.length) {
@@ -55,16 +60,17 @@ function bulletsDiff(a = [], b = []) {
  * Compare base (before) with cur (now). Returns { changes: [...], count, annotated } where annotated is cur with
  * changed text as {__html} values, removed items/sections kept as ghosts, and _diff flags for styling.
  */
-export function diffCv(base, cur) {
-  const changes = [];
-  const annotated = structuredClone(cur);
+export function diffCv(base: ResolvedCv, cur: ResolvedCv): { changes: Change[]; count: number; annotated: RenderCv } {
+  const changes: Change[] = [];
+  const annotated: RenderCv = structuredClone(cur);
 
   // profile
-  const bp = base.profile || {}, cp = cur.profile || {};
+  const bp: Profile = base.profile || {}, cp: Profile = cur.profile || {};
   for (const f of PROFILE_FIELDS) {
     if ((bp[f] || "") !== (cp[f] || "")) {
       changes.push({ id: "profile", kind: "changed", where: "Header", what: f });
-      annotated.profile[f] = bp[f] ? (cp[f] ? marked(bp[f], cp[f]) : ghost(bp[f])) : fresh(cp[f]);
+      const was = bp[f], now = cp[f];
+      (annotated.profile as RenderProfile)[f] = was ? (now ? marked(was, now) : ghost(was)) : fresh(now);
     }
   }
   const bl = (bp.links || []).join(" · "), cl = (cp.links || []).join(" · ");
@@ -73,13 +79,13 @@ export function diffCv(base, cur) {
   // sections and items
   const bSecs = new Map((base.sections || []).map((s, i) => [s.id, { s, i }]));
   const cSecIds = new Set((cur.sections || []).map((s) => s.id));
-  const bItemSec = new Map();
+  const bItemSec = new Map<string, { sec: string; idx: number; it: Item }>();
   for (const s of base.sections || []) s.items.forEach((it, idx) => bItemSec.set(it.id, { sec: s.id, idx, it }));
 
   annotated.sections = [];
   (cur.sections || []).forEach((cs, ci) => {
     const prev = bSecs.get(cs.id)?.s;
-    const out = { ...cs, items: [] };
+    const out: RenderSection = { ...cs, items: [] };
     if (!prev) {
       out._diff = "added";
       out.title = fresh(cs.title);
@@ -99,18 +105,19 @@ export function diffCv(base, cur) {
         changes.push({ id: it.id, kind: "added", where: cs.title, what: it.title || "item" });
         return;
       }
-      const b = was.it, a = { ...it };
+      const b = was.it, a: RenderItem = { ...it };
       let changed = false;
       for (const f of TEXT_FIELDS) {
-        if ((b[f] || "") !== (it[f] || "")) {
+        const bf = b[f], cf = it[f];
+        if ((bf || "") !== (cf || "")) {
           changed = true;
-          a[f] = b[f] ? (it[f] ? marked(b[f], it[f]) : ghost(b[f])) : fresh(it[f]);
+          a[f] = bf ? (cf ? marked(bf, cf) : ghost(bf)) : fresh(cf);
         }
       }
       const bd = bulletsDiff(b.bullets || [], it.bullets || []);
       if (bd.some((x) => x.op !== "=")) {
         changed = true;
-        a.bullets = bd.map((x) => (x.op === "=" ? x.to : x.op === "~" ? marked(x.from, x.to) : x.op === "+" ? fresh(x.to) : ghost(x.from)));
+        a.bullets = bd.map((x): Text => (x.op === "=" ? x.to : x.op === "~" ? marked(x.from, x.to) : x.op === "+" ? fresh(x.to) : ghost(x.from)));
       }
       if (changed) {
         a._diff = "changed";
@@ -128,7 +135,7 @@ export function diffCv(base, cur) {
   (base.sections || []).forEach((bs, bi) => {
     if (cSecIds.has(bs.id)) return;
     changes.push({ id: bs.id, kind: "removed", where: bs.title, what: "section" });
-    const ghostSec = { ...bs, _diff: "removed", title: ghost(bs.title), items: bs.items.map((it) => ({ ...ghostFields(it), _diff: "removed" })) };
+    const ghostSec: RenderSection = { ...bs, _diff: "removed", title: ghost(bs.title), items: bs.items.map((it) => ({ ...ghostFields(it), _diff: "removed" })) };
     const before = (base.sections || []).slice(0, bi).reverse().find((s) => cSecIds.has(s.id));
     const at = before ? annotated.sections.findIndex((s) => s.id === before.id) + 1 : 0;
     annotated.sections.splice(at, 0, ghostSec);
@@ -145,13 +152,13 @@ export function diffCv(base, cur) {
   return { changes, count: changes.length, annotated };
 }
 
-function ghostFields(it) {
-  const g = { ...it };
-  for (const f of TEXT_FIELDS) if (it[f]) g[f] = ghost(it[f]);
+function ghostFields(it: Item): RenderItem {
+  const g: RenderItem = { ...it };
+  for (const f of TEXT_FIELDS) { const v = it[f]; if (v) g[f] = ghost(v); }
   g.bullets = (it.bullets || []).map(ghost);
   return g;
 }
-function ghostItem(it, changes, where) {
+function ghostItem(it: Item, changes: Change[], where: string): RenderItem {
   changes.push({ id: it.id, kind: "removed", where, what: it.title || "item" });
   return { ...ghostFields(it), _diff: "removed" };
 }

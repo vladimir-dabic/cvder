@@ -4,19 +4,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { dataDir, root } from "./workspace.js";
+import { dataDir, root } from "./workspace.ts";
 
 const DEFAULTS = path.join(root, "guides");
 const NAME = /^[a-z0-9-]+$/;
 const userDir = () => path.join(dataDir(), "guides");
 
-function check(name) {
+function check(name: string): void {
   if (!NAME.test(name || "")) throw new Error(`Bad guide name "${name}"`);
 }
 
 export function listGuides() {
   const USER = userDir();
-  const names = new Set();
+  const names = new Set<string>();
   for (const dir of [DEFAULTS, USER]) {
     if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) names.add(f.slice(0, -3));
   }
@@ -28,7 +28,7 @@ export function listGuides() {
   });
 }
 
-export function getGuide(name) {
+export function getGuide(name: string): string {
   check(name);
   for (const dir of [userDir(), DEFAULTS]) {
     const f = path.join(dir, name + ".md");
@@ -37,7 +37,7 @@ export function getGuide(name) {
   throw new Error(`Guide "${name}" not found`);
 }
 
-export function saveGuide(name, text) {
+export function saveGuide(name: string, text: string): { ok: true } {
   check(name);
   fs.mkdirSync(userDir(), { recursive: true });
   fs.writeFileSync(path.join(userDir(), name + ".md"), String(text));
@@ -45,7 +45,7 @@ export function saveGuide(name, text) {
 }
 
 /** Drop your edits (back to the default), or delete a guide you created. */
-export function resetGuide(name) {
+export function resetGuide(name: string): { ok: true } {
   check(name);
   const f = path.join(userDir(), name + ".md");
   if (fs.existsSync(f)) fs.unlinkSync(f);

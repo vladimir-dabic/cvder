@@ -5,14 +5,22 @@
   "type": "module",
   "description": "CV builder: CV as structured data, themes, per-job variants, MCP + in-app AI chat",
   "scripts": {
-    "start": "node --watch src/server.js",
-    "shots": "node scripts/shots.js",
-    "test": "node --test test/*.test.js"
+    "start": "node --experimental-strip-types --watch src/server.ts",
+    "shots": "node --experimental-strip-types scripts/shots.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "mammoth": "^1.13.1",
     "pagedjs": "^0.4.3",
     "unpdf": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

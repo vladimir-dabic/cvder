@@ -4,12 +4,12 @@ import mammoth from "mammoth";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
-export async function toText({ name = "", data, text }) {
+export async function toText({ name = "", data, text }: { name?: string; data?: string; text?: string }): Promise<string> {
   if (text?.trim()) return clean(text);
   if (!data) throw new Error("Nothing to import: add a file or paste text.");
   const buf = Buffer.from(data, "base64");
   if (buf.length > MAX_BYTES) throw new Error("File is too large (max 15 MB).");
-  const ext = name.toLowerCase().split(".").pop();
+  const ext = name.toLowerCase().split(".").pop() || "";
   if (ext === "pdf" || buf.subarray(0, 5).toString() === "%PDF-") {
     const t = await pdfText(buf);
     if (!t.trim()) throw new Error("This PDF has no text layer (a scan?). Paste the text instead.");
@@ -21,12 +21,12 @@ export async function toText({ name = "", data, text }) {
 }
 
 // Rebuild lines from text positions: a new line when the baseline moves, a space for gaps on the same line.
-async function pdfText(buf) {
+async function pdfText(buf: Buffer): Promise<string> {
   const pdf = await getDocumentProxy(new Uint8Array(buf));
-  const pages = [];
+  const pages: string[] = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const { items } = await (await pdf.getPage(n)).getTextContent();
-    let out = "", lastY = null, lastEnd = null;
+    let out = "", lastY: number | null = null, lastEnd: number | null = null;
     for (const it of items) {
       if (!("str" in it)) continue;
       const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || 10;
@@ -42,6 +42,6 @@ async function pdfText(buf) {
   return pages.join("\n\n");
 }
 
-function clean(t) {
+function clean(t: string): string {
   return t.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }

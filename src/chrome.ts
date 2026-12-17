@@ -13,16 +13,20 @@ const BROWSERS = [
   "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
-].filter(Boolean);
+].filter((p): p is string => !!p);
 
 export const findBrowser = () => BROWSERS.find((p) => fs.existsSync(p));
 
-async function launch() {
+/** A DevTools command sender: method + params (+ session), resolving with the result. */
+export type Send = (method: string, params?: Record<string, unknown>, sessionId?: string) => Promise<any>;
+export type PageSend = (method: string, params?: Record<string, unknown>) => Promise<any>;
+
+async function launch(): Promise<{ send: Send; close: () => void }> {
   const bin = findBrowser();
   if (!bin) throw new Error("No Chrome/Chromium/Edge/Brave found.");
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cvder-chrome-"));
   const proc = spawn(bin, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-  const wsUrl = await new Promise((resolve, reject) => {
+  const wsUrl = await new Promise<string>((resolve, reject) => {
     let buf = "";
     const timer = setTimeout(() => reject(new Error("Chrome did not start")), 15000);
     proc.stderr.on("data", (d) => {
@@ -35,16 +39,16 @@ async function launch() {
   const ws = new WebSocket(wsUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error("DevTools connection failed")); });
   let id = 0;
-  const pending = new Map();
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
+      const { resolve, reject } = pending.get(msg.id)!;
       pending.delete(msg.id);
       msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
     }
   };
-  const send = (method, params = {}, sessionId) =>
+  const send: Send = (method, params = {}, sessionId) =>
     new Promise((resolve, reject) => {
       const i = ++id;
       pending.set(i, { resolve, reject });
@@ -59,12 +63,12 @@ async function launch() {
 }
 
 /** Open url, wait for Paged.js (html.paged-ready), run fn({ send, sessionId }), close Chrome. */
-export async function withPagedPage(url, fn, { width = 900, height = 1200, timeout = 30000 } = {}) {
+export async function withPagedPage<T>(url: string, fn: (page: { send: PageSend }) => Promise<T>, { width = 900, height = 1200, timeout = 30000 } = {}): Promise<T> {
   const browser = await launch();
   try {
     const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
-    const send = (m, p) => browser.send(m, p, sessionId);
+    const send: PageSend = (m, p) => browser.send(m, p, sessionId);
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await send("Page.enable");
     await send("Page.navigate", { url });
@@ -85,7 +89,7 @@ export async function withPagedPage(url, fn, { width = 900, height = 1200, timeo
   }
 }
 
-export async function printToPdf(url, file) {
+export async function printToPdf(url: string, file: string): Promise<{ pages: number }> {
   return withPagedPage(url, async ({ send }) => {
     const { data } = await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true, displayHeaderFooter: false, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 });
     fs.writeFileSync(file, Buffer.from(data, "base64"));
@@ -94,7 +98,7 @@ export async function printToPdf(url, file) {
   });
 }
 
-export async function screenshot(url, file, { width = 900 } = {}) {
+export async function screenshot(url: string, file: string, { width = 900 } = {}): Promise<void> {
   return withPagedPage(url, async ({ send }) => {
     const { result } = await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true });
     await send("Emulation.setDeviceMetricsOverride", { width, height: Math.min(result.value, 12000), deviceScaleFactor: 1, mobile: false });

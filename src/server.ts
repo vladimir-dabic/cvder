@@ -1,32 +1,44 @@
 // Local web app: editor UI, live preview, tool API and the in-app chat.
 import http from "node:http";
+import * as nodeModule from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as S from "./store.js";
-import { runTool, toolDefs, documents } from "./tools.js";
-import { renderCv } from "./render.js";
-import * as chat from "./chatbus.js";
-import { openTerminal } from "./terminal.js";
-import { toText } from "./importer.js";
-import * as G from "./guides.js";
-import * as T from "./terms.js";
-import * as W from "./workspace.js";
-import { exportPdf } from "./exporter.js";
-import { compareNow, listExports } from "./compare.js";
-import * as CP from "./checkpoints.js";
-import { chooseFolder, reveal } from "./finder.js";
+import * as S from "./store.ts";
+import { runTool, toolDefs, documents } from "./tools.ts";
+import { renderCv } from "./render.ts";
+import * as chat from "./chatbus.ts";
+import { openTerminal } from "./terminal.ts";
+import { toText } from "./importer.ts";
+import * as G from "./guides.ts";
+import * as T from "./terms.ts";
+import * as W from "./workspace.ts";
+import { exportPdf } from "./exporter.ts";
+import { compareNow, listExports } from "./compare.ts";
+import * as CP from "./checkpoints.ts";
+import { chooseFolder, reveal } from "./finder.ts";
 
 const PORT = Number(process.env.CVDER_PORT || 4747);
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+let appCache: { mtime: number; code: string } | null = null;
+function appJs(): string {
+  const file = path.join(publicDir, "app.ts");
+  const mtime = fs.statSync(file).mtimeMs;
+  if (appCache?.mtime !== mtime) {
+    const strip = (nodeModule as { stripTypeScriptTypes?: (code: string, o: { mode: "strip" }) => string }).stripTypeScriptTypes;
+    if (typeof strip !== "function") throw new Error("The editor needs Node 24 or newer (node:module stripTypeScriptTypes).");
+    appCache = { mtime, code: strip(fs.readFileSync(file, "utf8"), { mode: "strip" }) };
+  }
+  return appCache.code;
+}
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
-function send(res, status, body, type = "application/json; charset=utf-8") {
+function send(res: http.ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8"): void {
   res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
-async function readJson(req) {
+async function readJson(req: http.IncomingMessage): Promise<any> {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
@@ -36,7 +48,7 @@ async function readJson(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost");
+  const url = new URL(req.url || "/", "http://localhost");
   try {
     // Only this app's own pages may call the API (blocks other sites from posting to localhost).
     const origin = req.headers.origin;
@@ -67,7 +79,7 @@ const server = http.createServer(async (req, res) => {
     }
     // --- compare + exports log ---
     if (req.method === "GET" && url.pathname === "/api/compare") {
-      const { label, changes, count } = compareNow(url.searchParams.get("compare"), url.searchParams.get("variant") || undefined);
+      const { label, changes, count } = compareNow(url.searchParams.get("compare") || "", url.searchParams.get("variant") || undefined);
       return send(res, 200, { label, changes, count });
     }
     if (req.method === "GET" && url.pathname === "/api/exports") return send(res, 200, listExports());
@@ -80,7 +92,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/terms") return send(res, 200, T.terms());
     if (req.method === "GET" && url.pathname === "/api/match") {
       const cv = S.load();
-      const variant = url.searchParams.get("variant");
+      const variant = url.searchParams.get("variant") || "";
       const v = S.findVariant(cv, variant);
       return send(res, 200, T.matchJob(S.resolve(cv, variant), v.jobAd || ""));
     }
@@ -137,6 +149,8 @@ const server = http.createServer(async (req, res) => {
       const f = path.join(publicDir, "..", "node_modules", "pagedjs", "dist", "paged.polyfill.min.js");
       return send(res, 200, fs.readFileSync(f), TYPES[".js"]);
     }
+    // The editor is written in TypeScript; the browser gets it with the types stripped (Node 24+, no build step).
+    if (req.method === "GET" && url.pathname === "/app.js") return send(res, 200, appJs(), TYPES[".js"]);
     if (req.method === "GET") {
       const file = path.join(publicDir, url.pathname === "/" ? "index.html" : url.pathname);
       if (file.startsWith(publicDir) && fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -145,7 +159,7 @@ const server = http.createServer(async (req, res) => {
     }
     send(res, 404, { error: "Not found" });
   } catch (e) {
-    send(res, 400, { error: String(e.message || e) });
+    send(res, 400, { error: String((e as Error).message || e) });
   }
 });
 

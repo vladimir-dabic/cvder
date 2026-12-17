@@ -5,12 +5,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { status } from "./chatbus.js";
+import { status } from "./chatbus.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TITLE = "cvder";
-const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
-const appleQuote = (s) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+const appleQuote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 // `-n cvder` names the Claude session, which also sets the tab/window title.
 const command = `cd ${shellQuote(root)} && claude -n ${TITLE} ${shellQuote("/cv-listen")}`;
@@ -45,8 +45,8 @@ tell application "Terminal"
   set custom title of t to ${appleQuote(TITLE)}
 end tell`;
 
-const run = (script) =>
-  new Promise((resolve, reject) => execFile("osascript", ["-e", script], (err, _out, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve())));
+const run = (script: string) =>
+  new Promise<void>((resolve, reject) => execFile("osascript", ["-e", script], (err, _out, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve())));
 
 export async function openTerminal() {
   if (process.platform !== "darwin") {
@@ -65,6 +65,6 @@ export async function openTerminal() {
     await run(terminalScript);
     return { ok: true, app: "Terminal" };
   } catch (e) {
-    throw new Error("Terminal did not open: " + e.message);
+    throw new Error("Terminal did not open: " + (e as Error).message);
   }
 }

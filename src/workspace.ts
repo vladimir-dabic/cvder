@@ -34,7 +34,7 @@ export function info() {
  * Switch to a folder. If it has no CV yet, copy the current data into it (the old copy stays where it was).
  * If it already has a cv.json, open it as it is.
  */
-export function setWorkspace(dir) {
+export function setWorkspace(dir: string) {
   dir = path.resolve(dir.replace(/^~(?=$|\/)/, os.homedir()));
   const from = dataDir();
   fs.mkdirSync(dir, { recursive: true });

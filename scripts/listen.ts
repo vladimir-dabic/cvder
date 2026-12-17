@@ -5,9 +5,9 @@ const BASE = process.env.CVDER_URL || `http://localhost:${process.env.CVDER_PORT
 const stream = process.argv.includes("--stream");
 let warned = false;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function format(m) {
+function format(m: { id: number; text: string; variant?: string | null; focus?: { id?: string; label?: string } | null }): string {
   const head = [`CVDER CHAT #${m.id}`];
   if (m.variant) head.push(`variant=${m.variant}`);
   if (m.focus?.id) head.push(`focus=${m.focus.id}${m.focus.label ? ` (${m.focus.label})` : ""}`);
