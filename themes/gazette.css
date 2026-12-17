@@ -1,0 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&display=swap");
+/* Gazette (the "Editorial" CV from the Claude Design canvas): warm paper, big serif name,
+   a serif lead paragraph, numbered § sections. */
+:root { --font: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; --head-font: "Instrument Serif", Georgia, serif; --ink: #1b1a17; --muted: #5a554c; --accent: #8c2f1f; --size: 9.8pt; --h2-case: uppercase; --h2-track: .16em; --sec-gap: 16px; }
+@page { margin: 14mm 15mm 13mm; background: linear-gradient(#f6f3ec, #f6f3ec); }
+html:not(.paged) .theme-gazette .page { background: #f6f3ec; }
+.theme-gazette header { border-top: 1px solid var(--ink); padding-top: 7mm; }
+.theme-gazette h1 { font-weight: 400; font-size: 5em; line-height: .95; letter-spacing: -.025em; color: var(--ink); }
+.theme-gazette .headline { margin-top: 4mm; font-size: .9em; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.theme-gazette .contact { color: var(--ink); }
+.theme-gazette .summary { margin-top: 6mm; font-family: var(--head-font); font-size: 1.75em; line-height: 1.22; letter-spacing: -.005em; text-wrap: pretty; }
+.theme-gazette .sec { border-top: 1px solid var(--ink); padding-top: 5mm; margin-top: 7mm; }
+.theme-gazette h2 { font-family: var(--font); font-size: .85em; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
+.theme-gazette h2::before { content: "§ " attr(data-n) "\00a0\00a0"; color: var(--accent); }
+.theme-gazette h3 { font-family: var(--head-font); font-weight: 400; font-size: 1.85em; line-height: 1.1; }
+.theme-gazette .item-sub { font-style: italic; }
+.theme-gazette .item { margin-bottom: var(--item-gap, 14px); }
+.theme-gazette .skill-name { font-family: var(--head-font); font-size: 1.25em; font-weight: 400; min-width: 34mm; }
+@media print { .theme-gazette { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

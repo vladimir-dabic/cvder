@@ -1,0 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,800&display=swap");
+/* Vertical (from the Claude Design canvas): a solid accent band down the left of every page, the name
+   set vertically in it on page 1, big numbered sections. */
+:root { --font: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif; --ink: #121212; --muted: #555555; --accent: #2a33d9; --size: 9.8pt; --h2-case: uppercase; --h2-track: .1em; --sec-gap: 20px; }
+@page { margin: 14mm 14mm 13mm 56mm; background: linear-gradient(to right, var(--accent) 42mm, #fff 42mm); }
+@page :first { @left-top { content: element(vname); width: 42mm; height: 270mm; margin: 0; vertical-align: middle; text-align: center; } }
+html.paged .theme-vertical h1 { position: running(vname); }
+/* the running copy sits in the band; hide the original left in the text flow */
+html.paged .theme-vertical header h1 { display: none; }
+.theme-vertical h1 { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; color: #fff; font-size: 5.6em; font-weight: 800; line-height: .95; letter-spacing: -.04em; }
+html:not(.paged) .theme-vertical h1 { color: var(--accent); writing-mode: horizontal-tb; transform: none; font-size: 3em; }
+.theme-vertical .headline { font-size: 2.1em; line-height: 1.08; font-weight: 600; letter-spacing: -.025em; color: var(--ink); margin: 0; }
+.theme-vertical .contact { color: var(--ink); font-weight: 500; }
+.theme-vertical h2 { display: flex; align-items: baseline; gap: 12px; color: var(--ink); font-size: .9em; font-weight: 600; padding-bottom: 6px; border-bottom: 2px solid var(--ink); margin-bottom: 10px; }
+.theme-vertical h2::before { content: attr(data-nn); font-size: 2.9em; font-weight: 800; line-height: .9; letter-spacing: -.04em; color: var(--accent); }
+.theme-vertical h3 { font-size: 1.4em; font-weight: 800; letter-spacing: -.01em; }
+.theme-vertical .item-sub { color: var(--accent); font-weight: 500; }
+.theme-vertical .skill-name { font-weight: 800; }
+@media print { .theme-vertical { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

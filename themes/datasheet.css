@@ -1,0 +1,24 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap");
+/* Datasheet (from the Claude Design canvas): a boxed title block, mono labels, numbered sections
+   with a rule, dates in a column, dotted leaders for skills. */
+:root { --font: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; --date-font: "IBM Plex Mono", Menlo, monospace; --ink: #111111; --muted: #555555; --accent: #f04a00; --size: 10pt; --h2-case: uppercase; --h2-track: 0; --sec-gap: 18px; }
+@page { margin: 13mm 14mm; }
+.theme-datasheet header { border: 1.5px solid var(--ink); padding: 6mm 6mm 5mm; }
+.theme-datasheet h1 { font-size: 3.7em; font-weight: 700; line-height: .9; letter-spacing: -.02em; text-transform: uppercase; color: var(--ink); }
+.theme-datasheet .headline { order: -1; font-family: var(--date-font); font-size: .85em; text-transform: uppercase; color: var(--ink); margin: 0 0 3mm; display: flex; align-items: center; gap: 8px; }
+.theme-datasheet .headline::before { content: ""; width: 10px; height: 10px; background: var(--accent); flex: none; }
+.theme-datasheet header { display: flex; flex-direction: column; }
+.theme-datasheet .contact { font-family: var(--date-font); font-size: .8em; color: var(--ink); margin-top: 4mm; padding-top: 3mm; border-top: 1px solid var(--ink); }
+.theme-datasheet .summary { font-size: 1.08em; }
+.theme-datasheet h2 { display: flex; align-items: center; gap: 10px; font-family: var(--date-font); font-size: .85em; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.theme-datasheet h2::before { content: attr(data-nn); color: var(--accent); }
+.theme-datasheet h2::after { content: ""; flex: 1; border-top: 1px solid var(--ink); }
+.theme-datasheet .sec-experience .item, .theme-datasheet .sec-education .item { display: grid; grid-template-columns: 32mm 1fr; column-gap: 4mm; padding: 2.2mm 0; margin: 0; border-bottom: 1px solid var(--ink); }
+.theme-datasheet .sec-experience .item-head, .theme-datasheet .sec-education .item-head { display: contents; }
+.theme-datasheet .sec-experience .dates, .theme-datasheet .sec-education .dates { grid-column: 1; grid-row: 1 / span 4; color: var(--ink); font-size: .82em; padding-top: 2px; }
+.theme-datasheet .item > *:not(.item-head) { grid-column: 2; }
+.theme-datasheet .item h3 { grid-column: 2; grid-row: 1; font-weight: 600; }
+.theme-datasheet .skill { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.theme-datasheet .skill-name { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; font-family: var(--date-font); font-size: .82em; font-weight: 500; text-transform: uppercase; white-space: nowrap; }
+.theme-datasheet .skill-name::after { content: ""; flex: 1; border-bottom: 1px dotted var(--ink); }
+.theme-datasheet .skill-text { max-width: 68%; text-align: right; }

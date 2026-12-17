@@ -1,0 +1,15 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&display=swap");
+/* Swiss grid (from the Claude Design canvas): huge tight name with an accent full stop, black rules,
+   section labels in a narrow left column. */
+:root { --font: "Inter Tight", "Helvetica Neue", Arial, sans-serif; --ink: #111111; --muted: #555555; --accent: #e5341b; --size: 9.8pt; --h2-case: none; --h2-track: 0; --sec-gap: 14px; }
+@page { margin: 14mm 15mm 13mm; }
+.theme-swiss header { display: grid; grid-template-columns: 34mm 1fr; column-gap: 6mm; }
+.theme-swiss h1 { grid-column: 1 / -1; font-size: 4.4em; font-weight: 800; line-height: .86; letter-spacing: -.055em; color: var(--ink); }
+.theme-swiss h1::after { content: "."; color: var(--accent); }
+.theme-swiss .headline { grid-column: 1; margin-top: 6mm; padding-top: 3mm; border-top: 2px solid var(--ink); color: var(--ink); font-weight: 600; font-size: 1em; }
+.theme-swiss .contact { grid-column: 2; margin-top: 6mm; padding-top: 3mm; border-top: 2px solid var(--ink); color: var(--ink); align-content: flex-start; }
+.theme-swiss .summary { grid-column: 2; font-size: 1.12em; line-height: 1.45; font-weight: 500; }
+.theme-swiss .sec { position: relative; padding: 2.5mm 0 0 40mm; border-top: 1px solid var(--ink); }
+.theme-swiss h2 { position: absolute; left: 0; top: 2.5mm; width: 34mm; font-size: .95em; font-weight: 600; color: var(--accent); }
+.theme-swiss h3 { font-size: 1.12em; font-weight: 600; }
+.theme-swiss .dates { color: var(--ink); }

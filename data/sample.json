@@ -1,53 +1,59 @@
 {
   "profile": {
-    "name": "Ime Prezime",
+    "name": "First Last",
     "title": "Frontend Developer",
-    "email": "ime@example.com",
+    "email": "name@example.com",
     "phone": "+381 60 000 0000",
-    "location": "Beograd, Srbija",
-    "links": ["github.com/username", "linkedin.com/in/username"],
-    "summary": "Developer sa iskustvom u izradi web aplikacija. Volim čist kod, dobar UX i alate koji štede vreme."
+    "location": "Belgrade, Serbia",
+    "links": [
+      "github.com/username",
+      "linkedin.com/in/username"
+    ],
+    "summary": "Developer experienced in building web applications. I care about clean code, good UX and tools that save time."
   },
   "theme": "classic",
   "sections": [
     {
       "id": "s_exp",
       "type": "experience",
-      "title": "Iskustvo",
+      "title": "Experience",
       "items": [
         {
           "id": "i_job2",
           "title": "Senior Frontend Developer",
-          "org": "Firma B",
+          "org": "Company B",
           "location": "Remote",
           "from": "2022",
-          "to": "danas",
+          "to": "present",
           "bullets": [
-            "Vodio prelazak na React + TypeScript.",
-            "Uveo dizajn sistem koji koristi 4 tima."
+            "Led the move to React + TypeScript.",
+            "Introduced a design system used by 4 teams."
           ]
         },
         {
           "id": "i_job1",
           "title": "Frontend Developer",
-          "org": "Firma A",
-          "location": "Beograd",
+          "org": "Company A",
+          "location": "Belgrade",
           "from": "2019",
           "to": "2022",
-          "bullets": ["Razvijao e-commerce platformu.", "Ubrzao učitavanje stranica za 40%."]
+          "bullets": [
+            "Built an e-commerce platform.",
+            "Cut page load time by 40%."
+          ]
         }
       ]
     },
     {
       "id": "s_edu",
       "type": "education",
-      "title": "Obrazovanje",
+      "title": "Education",
       "items": [
         {
           "id": "i_edu1",
-          "title": "Diplomirani inženjer informatike",
-          "org": "Univerzitet",
-          "location": "Beograd",
+          "title": "BSc in Computer Science",
+          "org": "University",
+          "location": "Belgrade",
           "from": "2014",
           "to": "2018",
           "bullets": []
@@ -57,10 +63,18 @@
     {
       "id": "s_skills",
       "type": "skills",
-      "title": "Veštine",
+      "title": "Skills",
       "items": [
-        { "id": "i_sk1", "title": "Frontend", "text": "React, TypeScript, CSS, Next.js" },
-        { "id": "i_sk2", "title": "Alati", "text": "Git, Figma, Vite, Playwright" }
+        {
+          "id": "i_sk1",
+          "title": "Frontend",
+          "text": "React, TypeScript, CSS, Next.js"
+        },
+        {
+          "id": "i_sk2",
+          "title": "Tools",
+          "text": "Git, Figma, Vite, Playwright"
+        }
       ]
     }
   ],

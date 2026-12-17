@@ -1,0 +1,24 @@
+@import url("https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400;1,6..96,500&family=Work+Sans:wght@400;500;600&display=swap");
+/* Score (from the Claude Design canvas): a music-score CV. Centered Bodoni name over a staff,
+   sections numbered as movements (I., II., ...), roles hung on a thin line. */
+:root { --font: "Work Sans", "Helvetica Neue", Arial, sans-serif; --head-font: "Bodoni Moda", Didot, Georgia, serif; --ink: #1a1a1a; --muted: #555555; --accent: #9a2a2a; --size: 9.8pt; --h2-case: none; --h2-track: 0; --sec-gap: 18px; }
+@page { margin: 14mm 15mm 13mm; background: linear-gradient(#fbf8f1, #fbf8f1); }
+html:not(.paged) .theme-score .page { background: #fbf8f1; }
+.theme-score header { text-align: center; }
+.theme-score h1 { font-weight: 500; font-size: 4em; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+.theme-score .headline { font-family: var(--head-font); font-style: italic; font-size: 1.45em; color: var(--ink); margin-top: 6px; }
+.theme-score .contact { justify-content: center; font-size: .82em; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+/* the staff: five lines with bar lines and a final double bar */
+.theme-score header::after { content: ""; display: block; height: 37px; margin-top: 5mm;
+  background: repeating-linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px 9px) top / 100% 37px no-repeat;
+  border-left: 1px solid var(--ink); border-right: 4px double var(--ink); }
+.theme-score .summary { text-align: left; margin-top: 6mm; }
+.theme-score .sec { position: relative; padding-left: 20mm; }
+.theme-score h2 { font-family: var(--head-font); font-style: italic; font-weight: 400; font-size: 1.45em; color: var(--ink); margin-bottom: 8px; }
+.theme-score h2::before { content: attr(data-roman) "."; position: absolute; left: 0; top: -4px; font-size: 1.6em; line-height: 1; color: var(--accent); }
+.theme-score .sec-experience .item, .theme-score .sec-education .item { border-left: 1px solid var(--ink); padding-left: 14px; }
+.theme-score h3 { font-family: var(--head-font); font-size: 1.45em; font-weight: 500; line-height: 1.2; }
+.theme-score .item-sub { font-style: italic; }
+.theme-score .dates { font-size: .88em; }
+.theme-score .skill-name { font-family: var(--head-font); font-style: italic; font-weight: 500; font-size: 1.12em; }
+@media print { .theme-score { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
