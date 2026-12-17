@@ -552,13 +552,19 @@ function reloadPreview() {
     const doc = preview.contentDocument;
     preview.contentWindow.scrollTo(0, scroll);
     const st = doc.createElement("style");
-    st.textContent = "@media screen{[data-id]{cursor:pointer}[data-id]:hover{outline:1px dashed #d9502f;outline-offset:3px}.cvder-focus{outline:2px solid #d9502f!important;outline-offset:2px}}";
+    st.textContent = "@media screen{[data-id]{cursor:pointer}[data-id]:hover{outline:1px dashed #d9502f;outline-offset:3px}.cvder-focus{outline:2px solid #d9502f!important;outline-offset:2px}" +
+      "[data-f]:hover{background:rgba(217,80,47,.08);cursor:text}[contenteditable]{outline:2px solid #d9502f!important;outline-offset:2px;background:#fff8f5!important;cursor:text;-webkit-user-modify:read-write-plaintext-only}}";
     doc.head.appendChild(st);
     fitPreview();
     markPreviewFocus();
     doc.addEventListener("click", (e) => {
+      if (e.target.closest("[contenteditable]")) return;
       const el = e.target.closest("[data-id]");
       if (el) setFocus(el.dataset.id);
+    });
+    doc.addEventListener("dblclick", (e) => {
+      const el = e.target.closest("[data-f]");
+      if (el && !state.compare) editInPreview(el);
     });
   };
   const qs = new URLSearchParams();
@@ -567,6 +573,55 @@ function reloadPreview() {
   preview.src = "/render" + (qs.size ? "?" + qs : "");
   if (state.compare) renderChanges();
 }
+// Edit text right on the page: double-click a piece of text, type, Enter (or click away) saves it through
+// the same tools as the form on the left, Esc cancels. In a variant the edit is an override for that variant.
+function editInPreview(el) {
+  if (el.isContentEditable) return;
+  const [scope, id, field, index] = el.dataset.f.split(":");
+  const before = el.textContent;
+  el.setAttribute("contenteditable", "plaintext-only");
+  el.focus();
+  const doc = el.ownerDocument, range = doc.createRange();
+  range.selectNodeContents(el);
+  doc.getSelection().removeAllRanges();
+  doc.getSelection().addRange(range);
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    el.removeAttribute("contenteditable");
+    el.removeEventListener("keydown", onKey);
+    const value = el.textContent.replace(/\s+/g, " ").trim();
+    if (!save || value === before.trim()) { el.textContent = before; return; }
+    const variant = state.variant || undefined;
+    const r = resolved();
+    if (scope === "section") return act("update_section", { section: id, title: value, variant });
+    if (scope === "profile") {
+      if (id === "links") {
+        const links = [...(r.profile.links || [])];
+        links[Number(field)] = value;
+        return act("update_profile", { fields: { links: links.filter(Boolean) }, variant });
+      }
+      return act("update_profile", { fields: { [id]: value }, variant });
+    }
+    if (scope === "item") {
+      if (field === "bullets") {
+        const it = r.sections.flatMap((x) => x.items).find((x) => x.id === id);
+        const bullets = [...(it?.bullets || [])];
+        bullets[Number(index)] = value;
+        return act("update_item", { item: id, fields: { bullets: bullets.filter(Boolean) }, variant });
+      }
+      return act("update_item", { item: id, fields: { [field]: value }, variant });
+    }
+  };
+  const onKey = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); el.blur(); }
+    if (e.key === "Escape") { e.preventDefault(); finish(false); el.blur(); }
+  };
+  el.addEventListener("keydown", onKey);
+  el.addEventListener("blur", () => finish(true), { once: true });
+}
+
 // Scale the A4 pages down to fit the preview column (screen only; print is untouched).
 // Applied after Paged.js has laid out the pages, so zoom never affects where pages break.
 function fitPreview() {
@@ -589,7 +644,7 @@ function markPreviewFocus() {
 window.addEventListener("message", (e) => {
   if (e.source !== preview.contentWindow || typeof e.data?.cvderPages !== "number") return;
   const n = e.data.cvderPages;
-  $("#previewHint").innerHTML = `<strong>${n} page${n === 1 ? "" : "s"}</strong> · A4 · Click a block to make it the AI chat topic.`;
+  $("#previewHint").innerHTML = `<strong>${n} page${n === 1 ? "" : "s"}</strong> · A4 · Double-click text to edit it · Click a block to make it the AI chat topic.`;
   fitPreview();
   markPreviewFocus();
   // The theme's values for the sliders are known once the pages are laid out.

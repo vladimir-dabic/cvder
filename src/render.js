@@ -22,25 +22,32 @@ function roman(n) {
   return out;
 }
 
+// data-f names the field a piece of text comes from ("item:<id>:title", "profile:name", "section:<id>",
+// "item:<id>:bullets:<n>"), so the preview can edit it in place.
+const F = (...parts) => ` data-f="${esc(parts.join(":"))}"`;
+
 function dates(i) {
   if (!has(i.from) && !has(i.to)) return "";
-  return `<span class="dates">${t(i.from)}${has(i.from) && has(i.to) ? " – " : ""}${t(i.to)}</span>`;
+  const from = has(i.from) ? `<span${F("item", i.id, "from")}>${t(i.from)}</span>` : "";
+  const to = has(i.to) ? `<span${F("item", i.id, "to")}>${t(i.to)}</span>` : "";
+  return `<span class="dates">${from}${from && to ? " – " : ""}${to}</span>`;
 }
 
 function item(i, type) {
   const cls = diffCls(i);
   if (type === "skills") {
-    return `<div class="item skill${cls}" data-id="${esc(i.id)}"><span class="skill-name">${t(i.title)}</span><span class="skill-text">${t(i.text)}</span></div>`;
+    return `<div class="item skill${cls}" data-id="${esc(i.id)}"><span class="skill-name"${F("item", i.id, "title")}>${t(i.title)}</span><span class="skill-text"${F("item", i.id, "text")}>${t(i.text)}</span></div>`;
   }
   if (type === "text") {
-    return `<div class="item text${cls}" data-id="${esc(i.id)}">${has(i.title) ? `<h3>${t(i.title)}</h3>` : ""}<p>${t(i.text)}</p></div>`;
+    return `<div class="item text${cls}" data-id="${esc(i.id)}">${has(i.title) ? `<h3${F("item", i.id, "title")}>${t(i.title)}</h3>` : ""}<p${F("item", i.id, "text")}>${t(i.text)}</p></div>`;
   }
-  const bullets = (i.bullets || []).filter(has);
+  const bullets = (i.bullets || []).map((b, n) => [b, n]).filter(([b]) => has(b));
+  const sub = [["org", i.org], ["location", i.location]].filter(([, v]) => has(v));
   return `<div class="item${cls}" data-id="${esc(i.id)}">
-  <div class="item-head"><h3>${t(i.title)}</h3>${dates(i)}</div>
-  <div class="item-sub">${[i.org, i.location].filter(has).map(t).join(" · ")}</div>
-  ${has(i.text) ? `<p>${t(i.text)}</p>` : ""}
-  ${bullets.length ? `<ul>${bullets.map((b) => `<li>${t(b)}</li>`).join("")}</ul>` : ""}
+  <div class="item-head"><h3${F("item", i.id, "title")}>${t(i.title)}</h3>${dates(i)}</div>
+  <div class="item-sub">${sub.map(([k, v]) => `<span${F("item", i.id, k)}>${t(v)}</span>`).join(" · ")}</div>
+  ${has(i.text) ? `<p${F("item", i.id, "text")}>${t(i.text)}</p>` : ""}
+  ${bullets.length ? `<ul>${bullets.map(([b, n]) => `<li${F("item", i.id, "bullets", n)}>${t(b)}</li>`).join("")}</ul>` : ""}
 </div>`;
 }
 
@@ -122,30 +129,32 @@ export function renderCv(cv, { paged = false, diff = false } = {}) {
     .map(([k, v]) => ` data-${k}="${esc(v)}"`)
     .join("");
   const p = cv.profile || {};
-  const contact = [p.email, p.phone, p.location, ...(p.links || [])].filter(has);
+  const contact = [["email", p.email], ["phone", p.phone], ["location", p.location], ...(p.links || []).map((l, n) => [`links:${n}`, l])]
+    .filter(([, v]) => has(v))
+    .map(([k, v]) => `<span${F("profile", k)}>${t(v)}</span>`);
   // Section numbers as attributes: themes number sections with attr() (Paged.js breaks CSS counters).
-  const section = (s, i) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2 data-n="${i + 1}" data-nn="${String(i + 1).padStart(2, "0")}" data-roman="${roman(i + 1)}">${t(s.title)}</h2>
+  const section = (s, i) => `<section class="sec sec-${esc(s.type)}${diffCls(s)}" data-id="${esc(s.id)}"><h2 data-n="${i + 1}" data-nn="${String(i + 1).padStart(2, "0")}" data-roman="${roman(i + 1)}"${F("section", s.id)}>${t(s.title)}</h2>
 ${s.items.map((it) => item(it, s.type)).join("\n")}
 </section>`;
   const header = `<header data-id="profile">
-  <h1>${t(p.name)}</h1>
-  ${has(p.title) ? `<div class="headline">${t(p.title)}</div>` : ""}
-  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${t(c)}</span>`).join("")}</div>` : ""}
-  ${has(p.summary) ? `<p class="summary">${t(p.summary)}</p>` : ""}
+  <h1${F("profile", "name")}>${t(p.name)}</h1>
+  ${has(p.title) ? `<div class="headline"${F("profile", "title")}>${t(p.title)}</div>` : ""}
+  ${contact.length ? `<div class="contact">${contact.join("")}</div>` : ""}
+  ${has(p.summary) ? `<p class="summary"${F("profile", "summary")}>${t(p.summary)}</p>` : ""}
 </header>`;
   const secs = cv.sections || [];
   // In two-column themes the side column holds name, contact and skills; the summary opens the main column.
   const sideHeader = `<header data-id="profile">
-  <h1>${t(p.name)}</h1>
-  ${has(p.title) ? `<div class="headline">${t(p.title)}</div>` : ""}
-  ${contact.length ? `<div class="contact">${contact.map((c) => `<span>${t(c)}</span>`).join("")}</div>` : ""}
+  <h1${F("profile", "name")}>${t(p.name)}</h1>
+  ${has(p.title) ? `<div class="headline"${F("profile", "title")}>${t(p.title)}</div>` : ""}
+  ${contact.length ? `<div class="contact">${contact.join("")}</div>` : ""}
 </header>`;
   const body = TWO_COLUMN.has(theme)
     ? `<div class="col-side">${sideHeader}
 ${secs.filter((s) => SIDE_TYPES.has(s.type)).map(section).join("\n")}
 </div>
 <div class="col-main">
-${has(p.summary) ? `<p class="summary main-summary" data-id="profile">${t(p.summary)}</p>` : ""}
+${has(p.summary) ? `<p class="summary main-summary" data-id="profile"${F("profile", "summary")}>${t(p.summary)}</p>` : ""}
 ${secs.filter((s) => !SIDE_TYPES.has(s.type)).map(section).join("\n")}
 </div>`
     : `${header}\n${secs.map(section).join("\n")}`;
