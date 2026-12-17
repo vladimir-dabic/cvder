@@ -9,3 +9,6 @@ data/cv.json
 data/history/
 data/chat.json
 data/guides/
+data/checkpoints/
+data/themes.json
+data/exports/
